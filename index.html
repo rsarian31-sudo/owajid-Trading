@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -13,6 +12,7 @@
 
     <title>My Trading Bot</title>
 
+
     <style>
 
         * {
@@ -21,133 +21,294 @@
             padding: 0;
         }
 
+
         body {
+
             background: #070b14;
             color: #ffffff;
             font-family: Arial, sans-serif;
             min-height: 100vh;
+
         }
+
 
         /* =========================
            HEADER
         ========================= */
 
         .header {
+
             min-height: 70px;
+
             display: flex;
+
             align-items: center;
+
             justify-content: space-between;
+
             gap: 15px;
+
             padding: 12px 20px;
+
             background: #0d1220;
+
             border-bottom: 1px solid #20283a;
+
         }
+
 
         .logo {
+
             font-size: 22px;
+
             font-weight: bold;
+
             white-space: nowrap;
+
         }
+
 
         .status {
+
             color: #00e676;
+
             font-size: 13px;
+
             white-space: nowrap;
+
         }
 
+
         /* =========================
-           MAIN CONTAINER
+           CONTAINER
         ========================= */
 
         .container {
+
             padding: 15px;
+
             max-width: 1400px;
+
             margin: auto;
+
         }
 
+
         /* =========================
-           ASSET SELECTOR
+           ASSET PANEL
         ========================= */
 
         .asset-panel {
+
             margin-bottom: 15px;
+
             padding: 15px;
+
             background: #0d1220;
+
             border: 1px solid #20283a;
+
             border-radius: 15px;
+
         }
+
 
         .asset-title {
+
             font-size: 15px;
+
             font-weight: bold;
+
             margin-bottom: 10px;
+
         }
 
+
         .asset-controls {
+
             display: flex;
+
             gap: 10px;
+
             flex-wrap: wrap;
+
         }
+
 
         .asset-select,
         .asset-input,
         .asset-button {
+
             height: 44px;
+
             border-radius: 10px;
+
             border: 1px solid #29334a;
+
             background: #111827;
+
             color: #ffffff;
+
             padding: 0 12px;
+
             font-size: 14px;
+
             outline: none;
+
         }
+
 
         .asset-select {
+
             min-width: 190px;
+
         }
+
 
         .asset-input {
+
             flex: 1;
+
             min-width: 180px;
+
         }
+
 
         .asset-button {
+
             background: #172238;
+
             cursor: pointer;
+
             font-weight: bold;
+
         }
+
 
         .asset-button:hover {
+
             background: #20304c;
+
         }
+
 
         .selected-asset {
+
             margin-top: 10px;
+
             font-size: 12px;
+
             color: #8b95a7;
+
         }
 
+
         .selected-asset strong {
+
             color: #00e676;
+
         }
+
+
+        /* =========================
+           TIMEFRAME
+        ========================= */
+
+        .timeframe-title {
+
+            margin-top: 15px;
+
+            margin-bottom: 8px;
+
+            color: #8b95a7;
+
+            font-size: 12px;
+
+            font-weight: bold;
+
+        }
+
+
+        .timeframe-controls {
+
+            display: grid;
+
+            grid-template-columns:
+                repeat(6, 1fr);
+
+            gap: 7px;
+
+        }
+
+
+        .tf-btn {
+
+            height: 38px;
+
+            border: 1px solid #29334a;
+
+            border-radius: 8px;
+
+            background: #111827;
+
+            color: #ffffff;
+
+            font-size: 12px;
+
+            font-weight: bold;
+
+            cursor: pointer;
+
+        }
+
+
+        .tf-btn:hover {
+
+            background: #172238;
+
+        }
+
+
+        .tf-btn.active {
+
+            background: #00e676;
+
+            color: #07110c;
+
+            border-color: #00e676;
+
+        }
+
 
         /* =========================
            CHART
         ========================= */
 
         .chart {
+
             width: 100%;
+
             height: 650px;
+
             border-radius: 15px;
+
             overflow: hidden;
+
             background: #101522;
+
             border: 1px solid #20283a;
+
         }
 
+
         .tradingview-widget-container {
+
             height: 100%;
+
             width: 100%;
+
         }
+
 
         /* =========================
            GENERAL PANEL
@@ -157,241 +318,440 @@
         .zone-panel,
         .details-panel,
         .history-panel {
+
             margin-top: 15px;
+
             padding: 20px;
+
             background: #0d1220;
+
             border: 1px solid #20283a;
+
             border-radius: 15px;
+
         }
 
-        .panel-title {
-            font-size: 20px;
-            font-weight: bold;
+
+        .history-panel {
+
             margin-bottom: 20px;
+
         }
+
+
+        .panel-title {
+
+            font-size: 20px;
+
+            font-weight: bold;
+
+            margin-bottom: 20px;
+
+        }
+
 
         /* =========================
            SIGNAL
         ========================= */
 
         .signal {
+
             text-align: center;
+
             padding: 25px;
+
             border-radius: 15px;
+
             background: #111827;
+
             border: 1px solid #20283a;
+
         }
+
 
         .signal-label {
+
             font-size: 14px;
+
             color: #8b95a7;
+
         }
+
 
         .signal-value {
+
             margin-top: 10px;
+
             font-size: 38px;
+
             font-weight: bold;
+
         }
 
+
         .waiting {
+
             color: #ffd54f;
+
         }
+
+
+        .buy {
+
+            color: #00e676;
+
+        }
+
+
+        .sell {
+
+            color: #ff4d67;
+
+        }
+
 
         /* =========================
            INFO GRID
         ========================= */
 
         .info-grid {
+
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+
+            grid-template-columns:
+                repeat(4, 1fr);
+
             gap: 10px;
+
             margin-top: 15px;
+
         }
+
 
         .box {
+
             background: #111827;
+
             padding: 15px;
+
             border-radius: 10px;
+
             text-align: center;
+
             border: 1px solid #20283a;
+
         }
+
 
         .box-title {
+
             color: #8b95a7;
+
             font-size: 12px;
+
         }
 
+
         .box-value {
+
             margin-top: 7px;
+
             font-size: 18px;
+
             font-weight: bold;
+
         }
+
 
         /* =========================
            STRATEGY
         ========================= */
 
         .strategy {
+
             margin-top: 15px;
+
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+
+            grid-template-columns:
+                repeat(4, 1fr);
+
             gap: 10px;
+
         }
+
 
         .strategy-box {
+
             padding: 12px;
+
             background: #111827;
+
             border-radius: 10px;
+
             border: 1px solid #20283a;
+
             font-size: 13px;
+
         }
+
 
         .strategy-box span {
+
             float: right;
+
             color: #00e676;
+
         }
 
+
         /* =========================
-           SUPPLY / DEMAND
+           SUPPLY DEMAND
         ========================= */
 
         .zone-title {
+
             font-size: 20px;
+
             font-weight: bold;
+
             margin-bottom: 15px;
+
         }
+
 
         .zone-columns {
+
             display: grid;
-            grid-template-columns: 1fr 1fr;
+
+            grid-template-columns:
+                1fr 1fr;
+
             gap: 15px;
+
         }
+
 
         .zone-group {
+
             background: #0a0f1b;
+
             padding: 12px;
+
             border-radius: 12px;
+
         }
+
 
         .zone-group-title {
+
             font-size: 14px;
+
             font-weight: bold;
+
             margin-bottom: 10px;
+
         }
+
 
         .demand-title {
+
             color: #27c07a;
+
         }
+
 
         .supply-title {
+
             color: #e54b5e;
+
         }
+
 
         .zone-list {
+
             display: grid;
+
             gap: 8px;
+
         }
+
 
         .zone {
+
             padding: 12px;
+
             background: #111827;
+
             border-radius: 10px;
+
             border-left: 3px solid;
+
         }
+
 
         .zone.demand {
-            border-left-color: #27c07a;
+
+            border-left-color:
+                #27c07a;
+
         }
+
 
         .zone.supply {
-            border-left-color: #e54b5e;
+
+            border-left-color:
+                #e54b5e;
+
         }
+
 
         .zone-name {
+
             font-weight: bold;
+
             font-size: 14px;
+
         }
+
 
         .zone.demand .zone-name {
+
             color: #27c07a;
+
         }
+
 
         .zone.supply .zone-name {
+
             color: #e54b5e;
+
         }
+
 
         .zone-price {
+
             margin-top: 5px;
+
             font-size: 12px;
+
             color: #8b95a7;
+
         }
+
 
         .zone-score {
+
             margin-top: 5px;
+
             font-size: 12px;
+
+            color: #ffffff;
+
         }
+
 
         .zone-status {
+
             margin-top: 5px;
+
             font-size: 11px;
+
             color: #ffd54f;
+
         }
 
+
         /* =========================
-           SIGNAL DETAILS
+           DETAILS
         ========================= */
 
         .details-grid {
+
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+
+            grid-template-columns:
+                repeat(4, 1fr);
+
             gap: 10px;
+
         }
+
 
         .detail-box {
+
             background: #111827;
+
             padding: 15px;
+
             border-radius: 10px;
+
             border: 1px solid #20283a;
+
         }
+
 
         .detail-label {
+
             color: #8b95a7;
+
             font-size: 11px;
+
         }
+
 
         .detail-value {
+
             margin-top: 6px;
+
             font-weight: bold;
+
             font-size: 15px;
+
         }
+
 
         /* =========================
-           ALERT HISTORY
+           HISTORY
         ========================= */
 
-        .history-panel {
-            margin-bottom: 20px;
+        .history-list {
+
+            margin-top: 10px;
+
+            display: grid;
+
+            gap: 8px;
+
         }
 
-        .history-list {
-            margin-top: 10px;
-            display: grid;
-            gap: 8px;
-        }
 
         .history-item {
+
             background: #111827;
+
             padding: 12px;
+
             border-radius: 10px;
-            border-left: 3px solid #ffd54f;
+
+            border-left: 3px solid
+                #ffd54f;
+
             font-size: 12px;
+
         }
 
+
         .empty-history {
+
             color: #8b95a7;
+
             text-align: center;
+
             padding: 15px;
+
         }
+
 
         /* =========================
            MOBILE
@@ -400,62 +760,112 @@
         @media(max-width: 700px) {
 
             .header {
+
                 padding: 12px;
+
             }
+
 
             .logo {
+
                 font-size: 17px;
+
             }
+
 
             .status {
+
                 font-size: 10px;
+
             }
 
+
             .container {
+
                 padding: 8px;
+
             }
+
 
             .asset-panel,
             .panel,
             .zone-panel,
             .details-panel,
             .history-panel {
+
                 padding: 12px;
+
             }
+
 
             .chart {
+
                 height: 500px;
+
             }
+
 
             .info-grid {
-                grid-template-columns: repeat(2, 1fr);
+
+                grid-template-columns:
+                    repeat(2, 1fr);
+
             }
+
 
             .strategy {
-                grid-template-columns: repeat(2, 1fr);
+
+                grid-template-columns:
+                    repeat(2, 1fr);
+
             }
+
 
             .zone-columns {
+
                 grid-template-columns: 1fr;
+
             }
+
 
             .details-grid {
-                grid-template-columns: repeat(2, 1fr);
+
+                grid-template-columns:
+                    repeat(2, 1fr);
+
             }
 
+
             .asset-controls {
+
                 flex-direction: column;
+
             }
+
 
             .asset-select,
             .asset-input,
             .asset-button {
+
                 width: 100%;
+
             }
 
-            .signal-value {
-                font-size: 32px;
+
+            .timeframe-controls {
+
+                grid-template-columns:
+                    repeat(3, 1fr);
+
             }
+
+
+            .signal-value {
+
+                font-size: 32px;
+
+            }
+
         }
 
     </style>
@@ -465,10 +875,6 @@
 
 <body>
 
-
-<!-- =========================
-     HEADER
-========================= -->
 
 <header class="header">
 
@@ -486,492 +892,249 @@
 <main class="container">
 
 
-<!-- =========================
-     MARKET SELECTOR
-========================= -->
+    <!-- =========================
+         ASSET SELECTOR
+    ========================== -->
 
-<section class="asset-panel">
+    <section class="asset-panel">
 
-    <div class="asset-title">
-        SELECT MARKET
-    </div>
-
-    <div class="asset-controls">
-
-        <select
-            id="assetSelect"
-            class="asset-select"
-        >
-
-            <option value="BINANCE:BTCUSDT">
-                BTCUSDT
-            </option>
-
-            <option value="BINANCE:ETHUSDT">
-                ETHUSDT
-            </option>
-
-            <option value="BINANCE:SOLUSDT">
-                SOLUSDT
-            </option>
-
-            <option value="BINANCE:BNBUSDT">
-                BNBUSDT
-            </option>
-
-            <option value="BINANCE:XRPUSDT">
-                XRPUSDT
-            </option>
-
-            <option value="BINANCE:ADAUSDT">
-                ADAUSDT
-            </option>
-
-            <option value="BINANCE:AVAXUSDT">
-                AVAXUSDT
-            </option>
-
-            <option value="BINANCE:DOGEUSDT">
-                DOGEUSDT
-            </option>
-
-            <option value="OANDA:XAUUSD">
-                GOLD / XAUUSD
-            </option>
-
-            <option value="TVC:USOIL">
-                OIL / USOIL
-            </option>
-
-            <option value="OANDA:EURUSD">
-                EURUSD
-            </option>
-
-            <option value="OANDA:GBPUSD">
-                GBPUSD
-            </option>
-
-            <option value="OANDA:USDJPY">
-                USDJPY
-            </option>
-
-        </select>
-
-
-        <input
-            id="customSymbol"
-            class="asset-input"
-            type="text"
-            placeholder="Example: BINANCE:LINKUSDT"
-            autocomplete="off"
-        >
-
-
-        <button
-            id="loadSymbol"
-            class="asset-button"
-            type="button"
-        >
-            LOAD
-        </button>
-
-    </div>
-
-
-    <div class="selected-asset">
-
-        Selected:
-
-        <strong id="selectedSymbol">
-            BINANCE:BTCUSDT
-        </strong>
-
-    </div>
-
-</section>
-
-
-<!-- =========================
-     TRADINGVIEW CHART
-========================= -->
-
-<div class="chart">
-
-    <div
-        id="tradingview_chart"
-        class="tradingview-widget-container"
-    >
-    </div>
-
-</div>
-
-
-<!-- =========================
-     MARKET SIGNAL
-========================= -->
-
-<section class="panel">
-
-    <div class="panel-title">
-        MARKET SIGNAL
-    </div>
-
-
-    <div class="signal">
-
-        <div class="signal-label">
-            CURRENT SIGNAL
+        <div class="asset-title">
+            SELECT MARKET
         </div>
+
+
+        <div class="asset-controls">
+
+
+            <select
+                id="assetSelect"
+                class="asset-select"
+            >
+
+                <option value="BINANCE:BTCUSDT">
+                    BTCUSDT
+                </option>
+
+                <option value="BINANCE:ETHUSDT">
+                    ETHUSDT
+                </option>
+
+                <option value="BINANCE:SOLUSDT">
+                    SOLUSDT
+                </option>
+
+                <option value="BINANCE:BNBUSDT">
+                    BNBUSDT
+                </option>
+
+                <option value="BINANCE:XRPUSDT">
+                    XRPUSDT
+                </option>
+
+                <option value="OANDA:XAUUSD">
+                    GOLD / XAUUSD
+                </option>
+
+                <option value="TVC:USOIL">
+                    OIL / USOIL
+                </option>
+
+                <option value="OANDA:EURUSD">
+                    EURUSD
+                </option>
+
+                <option value="OANDA:GBPUSD">
+                    GBPUSD
+                </option>
+
+                <option value="OANDA:USDJPY">
+                    USDJPY
+                </option>
+
+            </select>
+
+
+            <input
+                id="customSymbol"
+                class="asset-input"
+                type="text"
+                placeholder="Example: BINANCE:LINKUSDT"
+            >
+
+
+            <button
+                id="loadSymbol"
+                class="asset-button"
+            >
+                LOAD
+            </button>
+
+
+        </div>
+
+
+        <div class="selected-asset">
+
+            Selected:
+
+            <strong id="selectedSymbol">
+                BINANCE:BTCUSDT
+            </strong>
+
+        </div>
+
+
+        <!-- =========================
+             TIMEFRAME SELECTOR
+        ========================== -->
+
+        <div class="timeframe-title">
+            SELECT TIMEFRAME
+        </div>
+
+
+        <div class="timeframe-controls">
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="1"
+            >
+                1M
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="3"
+            >
+                3M
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="5"
+            >
+                5M
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="15"
+            >
+                15M
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="30"
+            >
+                30M
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="60"
+            >
+                1H
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="120"
+            >
+                2H
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="240"
+            >
+                4H
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="360"
+            >
+                6H
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="720"
+            >
+                12H
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="D"
+            >
+                1D
+            </button>
+
+
+            <button
+                class="tf-btn"
+                data-timeframe="W"
+            >
+                1W
+            </button>
+
+
+        </div>
+
+
+    </section>
+
+
+    <!-- =========================
+         TRADINGVIEW CHART
+    ========================== -->
+
+    <div class="chart">
 
         <div
-            id="signalValue"
-            class="signal-value waiting"
+            id="tradingview_chart"
+            class="tradingview-widget-container"
         >
-            WAITING
         </div>
 
     </div>
 
 
-    <div class="info-grid">
+    <!-- =========================
+         MARKET SIGNAL
+    ========================== -->
+
+    <section class="panel">
 
 
-        <div class="box">
+        <div class="panel-title">
+            MARKET SIGNAL
+        </div>
 
-            <div class="box-title">
-                SYMBOL
+
+        <div class="signal">
+
+            <div class="signal-label">
+                CURRENT SIGNAL
             </div>
+
 
             <div
-                id="symbolValue"
-                class="box-value"
-            >
-                BTCUSDT
-            </div>
-
-        </div>
-
-
-        <div class="box">
-
-            <div class="box-title">
-                TIMEFRAME
-            </div>
-
-            <div class="box-value">
-                15M
-            </div>
-
-        </div>
-
-
-        <div class="box">
-
-            <div class="box-title">
-                SCORE
-            </div>
-
-            <div
-                id="scoreValue"
-                class="box-value"
-            >
-                0/10
-            </div>
-
-        </div>
-
-
-        <div class="box">
-
-            <div class="box-title">
-                RR
-            </div>
-
-            <div class="box-value">
-                1:3
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- STRATEGY CHECKLIST -->
-
-    <div class="strategy">
-
-        <div class="strategy-box">
-            Liquidity Sweep
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            MSS / CHOCH
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            BOS
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            Order Block
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            FVG
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            Displacement
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            HTF Trend
-            <span>○</span>
-        </div>
-
-        <div class="strategy-box">
-            Confirmation
-            <span>○</span>
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- =========================
-     SUPPLY / DEMAND
-========================= -->
-
-<section class="zone-panel">
-
-    <div class="zone-title">
-        SUPPLY / DEMAND ZONES
-    </div>
-
-
-    <div class="zone-columns">
-
-
-        <!-- DEMAND -->
-
-        <div class="zone-group">
-
-            <div class="zone-group-title demand-title">
-                DEMAND ZONES
-            </div>
-
-            <div class="zone-list">
-
-                <div class="zone demand">
-
-                    <div class="zone-name">
-                        D1
-                    </div>
-
-                    <div class="zone-price">
-                        Zone: --
-                    </div>
-
-                    <div class="zone-score">
-                        Score: 0/10
-                    </div>
-
-                    <div class="zone-status">
-                        WAITING
-                    </div>
-
-                </div>
-
-
-                <div class="zone demand">
-
-                    <div class="zone-name">
-                        D2
-                    </div>
-
-                    <div class="zone-price">
-                        Zone: --
-                    </div>
-
-                    <div class="zone-score">
-                        Score: 0/10
-                    </div>
-
-                    <div class="zone-status">
-                        WAITING
-                    </div>
-
-                </div>
-
-
-                <div class="zone demand">
-
-                    <div class="zone-name">
-                        D3
-                    </div>
-
-                    <div class="zone-price">
-                        Zone: --
-                    </div>
-
-                    <div class="zone-score">
-                        Score: 0/10
-                    </div>
-
-                    <div class="zone-status">
-                        WAITING
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- SUPPLY -->
-
-        <div class="zone-group">
-
-            <div class="zone-group-title supply-title">
-                SUPPLY ZONES
-            </div>
-
-            <div class="zone-list">
-
-                <div class="zone supply">
-
-                    <div class="zone-name">
-                        S1
-                    </div>
-
-                    <div class="zone-price">
-                        Zone: --
-                    </div>
-
-                    <div class="zone-score">
-                        Score: 0/10
-                    </div>
-
-                    <div class="zone-status">
-                        WAITING
-                    </div>
-
-                </div>
-
-
-                <div class="zone supply">
-
-                    <div class="zone-name">
-                        S2
-                    </div>
-
-                    <div class="zone-price">
-                        Zone: --
-                    </div>
-
-                    <div class="zone-score">
-                        Score: 0/10
-                    </div>
-
-                    <div class="zone-status">
-                        WAITING
-                    </div>
-
-                </div>
-
-
-                <div class="zone supply">
-
-                    <div class="zone-name">
-                        S3
-                    </div>
-
-                    <div class="zone-price">
-                        Zone: --
-                    </div>
-
-                    <div class="zone-score">
-                        Score: 0/10
-                    </div>
-
-                    <div class="zone-status">
-                        WAITING
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- =========================
-     SIGNAL DETAILS
-========================= -->
-
-<section class="details-panel">
-
-    <div class="panel-title">
-        SIGNAL DETAILS
-    </div>
-
-
-    <div class="details-grid">
-
-
-        <div class="detail-box">
-
-            <div class="detail-label">
-                CURRENT PRICE
-            </div>
-
-            <div
-                id="currentPrice"
-                class="detail-value"
-            >
-                --
-            </div>
-
-        </div>
-
-
-        <div class="detail-box">
-
-            <div class="detail-label">
-                NEAREST ZONE
-            </div>
-
-            <div
-                id="nearestZone"
-                class="detail-value"
-            >
-                --
-            </div>
-
-        </div>
-
-
-        <div class="detail-box">
-
-            <div class="detail-label">
-                ZONE STATUS
-            </div>
-
-            <div
-                id="zoneStatus"
-                class="detail-value"
+                id="signalValue"
+                class="signal-value waiting"
             >
                 WAITING
             </div>
@@ -979,48 +1142,429 @@
         </div>
 
 
-        <div class="detail-box">
+        <div class="info-grid">
 
-            <div class="detail-label">
-                MAGNET
+
+            <div class="box">
+
+                <div class="box-title">
+                    SYMBOL
+                </div>
+
+                <div
+                    id="symbolValue"
+                    class="box-value"
+                >
+                    BTCUSDT
+                </div>
+
             </div>
 
-            <div
-                id="magnetStatus"
-                class="detail-value"
-            >
-                --
+
+            <div class="box">
+
+                <div class="box-title">
+                    TIMEFRAME
+                </div>
+
+                <div
+                    id="timeframeValue"
+                    class="box-value"
+                >
+                    15M
+                </div>
+
+            </div>
+
+
+            <div class="box">
+
+                <div class="box-title">
+                    SCORE
+                </div>
+
+                <div
+                    id="scoreValue"
+                    class="box-value"
+                >
+                    0/10
+                </div>
+
+            </div>
+
+
+            <div class="box">
+
+                <div class="box-title">
+                    RR
+                </div>
+
+                <div
+                    class="box-value"
+                >
+                    1:3
+                </div>
+
+            </div>
+
+
+        </div>
+
+
+        <!-- STRATEGY CHECKLIST -->
+
+        <div class="strategy">
+
+
+            <div class="strategy-box">
+                Liquidity Sweep
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                MSS / CHOCH
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                BOS
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                Order Block
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                FVG
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                Displacement
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                HTF Trend
+                <span>○</span>
+            </div>
+
+
+            <div class="strategy-box">
+                Confirmation
+                <span>○</span>
+            </div>
+
+
+        </div>
+
+
+    </section>
+
+
+    <!-- =========================
+         SUPPLY / DEMAND
+    ========================== -->
+
+    <section class="zone-panel">
+
+
+        <div class="zone-title">
+            SUPPLY / DEMAND ZONES
+        </div>
+
+
+        <div class="zone-columns">
+
+
+            <!-- DEMAND -->
+
+            <div class="zone-group">
+
+
+                <div
+                    class="zone-group-title demand-title"
+                >
+                    DEMAND ZONES
+                </div>
+
+
+                <div class="zone-list">
+
+
+                    <div class="zone demand">
+
+                        <div class="zone-name">
+                            D1
+                        </div>
+
+                        <div class="zone-price">
+                            Zone: --
+                        </div>
+
+                        <div class="zone-score">
+                            Score: 0/10
+                        </div>
+
+                        <div class="zone-status">
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                    <div class="zone demand">
+
+                        <div class="zone-name">
+                            D2
+                        </div>
+
+                        <div class="zone-price">
+                            Zone: --
+                        </div>
+
+                        <div class="zone-score">
+                            Score: 0/10
+                        </div>
+
+                        <div class="zone-status">
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                    <div class="zone demand">
+
+                        <div class="zone-name">
+                            D3
+                        </div>
+
+                        <div class="zone-price">
+                            Zone: --
+                        </div>
+
+                        <div class="zone-score">
+                            Score: 0/10
+                        </div>
+
+                        <div class="zone-status">
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                </div>
+
+            </div>
+
+
+            <!-- SUPPLY -->
+
+            <div class="zone-group">
+
+
+                <div
+                    class="zone-group-title supply-title"
+                >
+                    SUPPLY ZONES
+                </div>
+
+
+                <div class="zone-list">
+
+
+                    <div class="zone supply">
+
+                        <div class="zone-name">
+                            S1
+                        </div>
+
+                        <div class="zone-price">
+                            Zone: --
+                        </div>
+
+                        <div class="zone-score">
+                            Score: 0/10
+                        </div>
+
+                        <div class="zone-status">
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                    <div class="zone supply">
+
+                        <div class="zone-name">
+                            S2
+                        </div>
+
+                        <div class="zone-price">
+                            Zone: --
+                        </div>
+
+                        <div class="zone-score">
+                            Score: 0/10
+                        </div>
+
+                        <div class="zone-status">
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                    <div class="zone supply">
+
+                        <div class="zone-name">
+                            S3
+                        </div>
+
+                        <div class="zone-price">
+                            Zone: --
+                        </div>
+
+                        <div class="zone-score">
+                            Score: 0/10
+                        </div>
+
+                        <div class="zone-status">
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                </div>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================
+         SIGNAL DETAILS
+    ========================== -->
+
+    <section class="details-panel">
+
+
+        <div class="panel-title">
+            SIGNAL DETAILS
+        </div>
+
+
+        <div class="details-grid">
+
+
+            <div class="detail-box">
+
+                <div class="detail-label">
+                    CURRENT PRICE
+                </div>
+
+                <div
+                    id="currentPrice"
+                    class="detail-value"
+                >
+                    --
+                </div>
+
+            </div>
+
+
+            <div class="detail-box">
+
+                <div class="detail-label">
+                    NEAREST ZONE
+                </div>
+
+                <div
+                    id="nearestZone"
+                    class="detail-value"
+                >
+                    --
+                </div>
+
+            </div>
+
+
+            <div class="detail-box">
+
+                <div class="detail-label">
+                    ZONE STATUS
+                </div>
+
+                <div
+                    id="zoneStatus"
+                    class="detail-value"
+                >
+                    WAITING
+                </div>
+
+            </div>
+
+
+            <div class="detail-box">
+
+                <div class="detail-label">
+                    MAGNET
+                </div>
+
+                <div
+                    id="magnetStatus"
+                    class="detail-value"
+                >
+                    --
+                </div>
+
+            </div>
+
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================
+         ALERT HISTORY
+    ========================== -->
+
+    <section class="history-panel">
+
+
+        <div class="panel-title">
+            ALERT HISTORY
+        </div>
+
+
+        <div
+            id="alertHistory"
+            class="history-list"
+        >
+
+            <div class="empty-history">
+                No alerts yet.
             </div>
 
         </div>
 
-    </div>
 
-</section>
-
-
-<!-- =========================
-     ALERT HISTORY
-========================= -->
-
-<section class="history-panel">
-
-    <div class="panel-title">
-        ALERT HISTORY
-    </div>
-
-    <div
-        id="alertHistory"
-        class="history-list"
-    >
-
-        <div class="empty-history">
-            No alerts yet.
-        </div>
-
-    </div>
-
-</section>
+    </section>
 
 
 </main>
@@ -1028,534 +1572,514 @@
 
 <script>
 
-/* =====================================================
-   MY TRADING BOT
-   DYNAMIC MARKET SYSTEM
-===================================================== */
 
+    /* ==========================================
+       GLOBAL STATE
+    ========================================== */
 
-/* =====================================================
-   GLOBAL STATE
-===================================================== */
+    let currentSymbol =
+        "BINANCE:BTCUSDT";
 
-let currentSymbol =
-    localStorage.getItem("myTradingBotSymbol")
-    || "BINANCE:BTCUSDT";
 
+    let currentTimeframe =
+        "15";
 
-/* =====================================================
-   ELEMENTS
-===================================================== */
 
-const assetSelect =
-    document.getElementById("assetSelect");
+    /* ==========================================
+       DISPLAY SYMBOL
+    ========================================== */
 
-const customSymbol =
-    document.getElementById("customSymbol");
+    function getDisplaySymbol(symbol) {
 
-const loadSymbolButton =
-    document.getElementById("loadSymbol");
 
-const selectedSymbol =
-    document.getElementById("selectedSymbol");
+        if (symbol === "OANDA:XAUUSD") {
 
-const symbolValue =
-    document.getElementById("symbolValue");
+            return "XAUUSD";
 
-const signalValue =
-    document.getElementById("signalValue");
-
-const scoreValue =
-    document.getElementById("scoreValue");
-
-const currentPrice =
-    document.getElementById("currentPrice");
-
-const nearestZone =
-    document.getElementById("nearestZone");
-
-const zoneStatus =
-    document.getElementById("zoneStatus");
-
-const magnetStatus =
-    document.getElementById("magnetStatus");
-
-const chartContainer =
-    document.getElementById("tradingview_chart");
-
-
-/* =====================================================
-   GET DISPLAY SYMBOL
-===================================================== */
-
-function getDisplaySymbol(symbol) {
-
-    if (!symbol) {
-        return "--";
-    }
-
-    const cleanSymbol =
-        symbol.split(":").pop();
-
-    return cleanSymbol;
-
-}
-
-
-/* =====================================================
-   NORMALIZE SYMBOL
-===================================================== */
-
-function normalizeSymbol(symbol) {
-
-    if (!symbol) {
-        return "";
-    }
-
-    symbol =
-        symbol.trim().toUpperCase();
-
-    /*
-       Remove accidental spaces
-    */
-
-    symbol =
-        symbol.replace(/\s+/g, "");
-
-
-    return symbol;
-
-}
-
-
-/* =====================================================
-   UPDATE SYMBOL UI
-===================================================== */
-
-function updateSymbolUI(symbol) {
-
-    currentSymbol =
-        normalizeSymbol(symbol);
-
-
-    if (!currentSymbol) {
-        return;
-    }
-
-
-    const displaySymbol =
-        getDisplaySymbol(currentSymbol);
-
-
-    selectedSymbol.textContent =
-        currentSymbol;
-
-
-    symbolValue.textContent =
-        displaySymbol;
-
-
-    /*
-       Save selected market
-    */
-
-    localStorage.setItem(
-        "myTradingBotSymbol",
-        currentSymbol
-    );
-
-
-    /*
-       Select preset automatically
-    */
-
-    const presetOption =
-        Array.from(
-            assetSelect.options
-        ).find(
-            option =>
-                option.value === currentSymbol
-        );
-
-
-    if (presetOption) {
-
-        assetSelect.value =
-            currentSymbol;
-
-    } else {
-
-        assetSelect.value = "";
-
-    }
-
-
-    console.log(
-        "Current market:",
-        currentSymbol
-    );
-
-}
-
-
-/* =====================================================
-   LOAD TRADINGVIEW
-===================================================== */
-
-function loadTradingView(symbol) {
-
-    symbol =
-        normalizeSymbol(symbol);
-
-
-    if (!symbol) {
-
-        alert(
-            "Invalid TradingView symbol."
-        );
-
-        return;
-
-    }
-
-
-    /*
-       Remove old chart
-    */
-
-    chartContainer.innerHTML = "";
-
-
-    /*
-       Create widget container
-    */
-
-    const widget =
-        document.createElement("div");
-
-
-    widget.className =
-        "tradingview-widget-container__widget";
-
-
-    widget.style.height =
-        "100%";
-
-
-    widget.style.width =
-        "100%";
-
-
-    chartContainer.appendChild(widget);
-
-
-    /*
-       Create TradingView script
-    */
-
-    const script =
-        document.createElement("script");
-
-
-    script.type =
-        "text/javascript";
-
-
-    script.src =
-        "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-
-
-    script.async = true;
-
-
-    /*
-       Dynamic TradingView configuration
-    */
-
-    const config = {
-
-        autosize: true,
-
-        symbol: symbol,
-
-        interval: "15",
-
-        timezone:
-            "Asia/Kuala_Lumpur",
-
-        theme: "dark",
-
-        style: "1",
-
-        locale: "en",
-
-        enable_publishing: false,
-
-        allow_symbol_change: true,
-
-        calendar: false,
-
-        hide_top_toolbar: false,
-
-        hide_legend: false,
-
-        save_image: false,
-
-        support_host:
-            "https://www.tradingview.com"
-
-    };
-
-
-    script.innerHTML =
-        JSON.stringify(config);
-
-
-    chartContainer.appendChild(
-        script
-    );
-
-}
-
-
-/* =====================================================
-   RESET SIGNAL DATA
-===================================================== */
-
-function resetSignalData() {
-
-    signalValue.textContent =
-        "WAITING";
-
-
-    signalValue.className =
-        "signal-value waiting";
-
-
-    scoreValue.textContent =
-        "0/10";
-
-
-    currentPrice.textContent =
-        "--";
-
-
-    nearestZone.textContent =
-        "--";
-
-
-    zoneStatus.textContent =
-        "WAITING";
-
-
-    magnetStatus.textContent =
-        "--";
-
-
-    /*
-       Reset strategy indicators
-    */
-
-    const strategyDots =
-        document.querySelectorAll(
-            ".strategy-box span"
-        );
-
-
-    strategyDots.forEach(
-        dot => {
-
-            dot.textContent =
-                "○";
-
-            dot.style.color =
-                "#00e676";
-
-        }
-    );
-
-}
-
-
-/* =====================================================
-   CHANGE MARKET
-===================================================== */
-
-function changeMarket(symbol) {
-
-    symbol =
-        normalizeSymbol(symbol);
-
-
-    if (!symbol) {
-
-        alert(
-            "Please enter a valid TradingView symbol."
-        );
-
-        return;
-
-    }
-
-
-    /*
-       Update global market
-    */
-
-    updateSymbolUI(symbol);
-
-
-    /*
-       Reload TradingView
-    */
-
-    loadTradingView(symbol);
-
-
-    /*
-       Reset signal information
-    */
-
-    resetSignalData();
-
-
-    console.log(
-        "Market changed to:",
-        symbol
-    );
-
-}
-
-
-/* =====================================================
-   PRESET MARKET CHANGE
-===================================================== */
-
-assetSelect.addEventListener(
-    "change",
-    function() {
-
-        const symbol =
-            this.value;
-
-
-        if (!symbol) {
-            return;
         }
 
 
-        changeMarket(symbol);
+        if (symbol === "TVC:USOIL") {
+
+            return "USOIL";
+
+        }
+
+
+        return symbol
+            .split(":")
+            .pop();
 
     }
-);
 
 
-/* =====================================================
-   CUSTOM MARKET
-===================================================== */
+    /* ==========================================
+       DISPLAY TIMEFRAME
+    ========================================== */
 
-loadSymbolButton.addEventListener(
-    "click",
-    function() {
+    function getDisplayTimeframe(timeframe) {
 
-        const symbol =
-            normalizeSymbol(
-                customSymbol.value
+
+        const map = {
+
+            "1": "1M",
+
+            "3": "3M",
+
+            "5": "5M",
+
+            "15": "15M",
+
+            "30": "30M",
+
+            "60": "1H",
+
+            "120": "2H",
+
+            "240": "4H",
+
+            "360": "6H",
+
+            "720": "12H",
+
+            "D": "1D",
+
+            "W": "1W"
+
+        };
+
+
+        return map[timeframe] ||
+               timeframe;
+
+    }
+
+
+    /* ==========================================
+       UPDATE SYMBOL UI
+    ========================================== */
+
+    function updateSymbolUI(symbol) {
+
+
+        currentSymbol =
+            symbol;
+
+
+        const displaySymbol =
+            getDisplaySymbol(symbol);
+
+
+        document
+            .getElementById(
+                "selectedSymbol"
+            )
+            .textContent =
+            symbol;
+
+
+        document
+            .getElementById(
+                "symbolValue"
+            )
+            .textContent =
+            displaySymbol;
+
+
+    }
+
+
+    /* ==========================================
+       UPDATE TIMEFRAME UI
+    ========================================== */
+
+    function updateTimeframeUI(timeframe) {
+
+
+        currentTimeframe =
+            timeframe;
+
+
+        const displayTimeframe =
+            getDisplayTimeframe(
+                timeframe
             );
 
 
-        if (!symbol) {
+        document
+            .getElementById(
+                "timeframeValue"
+            )
+            .textContent =
+            displayTimeframe;
 
-            alert(
-                "Please enter a TradingView symbol.\n\nExample:\nBINANCE:LINKUSDT"
+
+        document
+            .querySelectorAll(
+                ".tf-btn"
+            )
+            .forEach(
+                function(button) {
+
+
+                    button.classList.remove(
+                        "active"
+                    );
+
+
+                    if (
+                        button.dataset
+                            .timeframe ===
+                        timeframe
+                    ) {
+
+                        button.classList.add(
+                            "active"
+                        );
+
+                    }
+
+
+                }
             );
 
-            return;
-
-        }
-
-
-        changeMarket(symbol);
-
-
-        /*
-           Clear input
-        */
-
-        customSymbol.value = "";
 
     }
-);
 
 
-/* =====================================================
-   ENTER KEY SUPPORT
-===================================================== */
+    /* ==========================================
+       TRADINGVIEW CHART
+    ========================================== */
 
-customSymbol.addEventListener(
-    "keydown",
-    function(event) {
+    function loadTradingView(
+        symbol,
+        timeframe
+    ) {
 
-        if (
-            event.key === "Enter"
-        ) {
 
-            loadSymbolButton.click();
+        const container =
+            document.getElementById(
+                "tradingview_chart"
+            );
 
-        }
+
+        container.innerHTML =
+            "";
+
+
+        const widget =
+            document.createElement(
+                "div"
+            );
+
+
+        widget.className =
+            "tradingview-widget-container__widget";
+
+
+        widget.style.height =
+            "100%";
+
+
+        widget.style.width =
+            "100%";
+
+
+        container.appendChild(
+            widget
+        );
+
+
+        const script =
+            document.createElement(
+                "script"
+            );
+
+
+        script.type =
+            "text/javascript";
+
+
+        script.src =
+            "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+
+
+        script.async =
+            true;
+
+
+        const config = {
+
+
+            autosize: true,
+
+
+            symbol: symbol,
+
+
+            interval: timeframe,
+
+
+            timezone:
+                "Asia/Kuala_Lumpur",
+
+
+            theme: "dark",
+
+
+            style: "1",
+
+
+            locale: "en",
+
+
+            enable_publishing:
+                false,
+
+
+            allow_symbol_change:
+                true,
+
+
+            calendar: false,
+
+
+            support_host:
+                "https://www.tradingview.com"
+
+        };
+
+
+        script.innerHTML =
+            JSON.stringify(
+                config
+            );
+
+
+        container.appendChild(
+            script
+        );
 
     }
-);
 
 
-/* =====================================================
-   INITIALIZE
-===================================================== */
+    /* ==========================================
+       RESET SIGNAL DATA
+    ========================================== */
 
-function initializeBot() {
+    function resetSignalData() {
 
-    /*
-       Restore last selected market
-    */
+
+        document
+            .getElementById(
+                "signalValue"
+            )
+            .textContent =
+            "WAITING";
+
+
+        document
+            .getElementById(
+                "signalValue"
+            )
+            .className =
+            "signal-value waiting";
+
+
+        document
+            .getElementById(
+                "scoreValue"
+            )
+            .textContent =
+            "0/10";
+
+
+        document
+            .getElementById(
+                "currentPrice"
+            )
+            .textContent =
+            "--";
+
+
+        document
+            .getElementById(
+                "nearestZone"
+            )
+            .textContent =
+            "--";
+
+
+        document
+            .getElementById(
+                "zoneStatus"
+            )
+            .textContent =
+            "WAITING";
+
+
+        document
+            .getElementById(
+                "magnetStatus"
+            )
+            .textContent =
+            "--";
+
+
+    }
+
+
+    /* ==========================================
+       ASSET SELECTOR
+    ========================================== */
+
+    document
+        .getElementById(
+            "assetSelect"
+        )
+        .addEventListener(
+            "change",
+            function() {
+
+
+                const symbol =
+                    this.value;
+
+
+                updateSymbolUI(
+                    symbol
+                );
+
+
+                loadTradingView(
+                    symbol,
+                    currentTimeframe
+                );
+
+
+                resetSignalData();
+
+
+            }
+        );
+
+
+    /* ==========================================
+       CUSTOM SYMBOL
+    ========================================== */
+
+    document
+        .getElementById(
+            "loadSymbol"
+        )
+        .addEventListener(
+            "click",
+            function() {
+
+
+                let symbol =
+                    document
+                        .getElementById(
+                            "customSymbol"
+                        )
+                        .value
+                        .trim()
+                        .toUpperCase();
+
+
+                if (!symbol) {
+
+
+                    alert(
+                        "Please enter a TradingView symbol."
+                    );
+
+
+                    return;
+
+                }
+
+
+                updateSymbolUI(
+                    symbol
+                );
+
+
+                loadTradingView(
+                    symbol,
+                    currentTimeframe
+                );
+
+
+                resetSignalData();
+
+
+            }
+        );
+
+
+    /* ==========================================
+       TIMEFRAME SELECTOR
+    ========================================== */
+
+    document
+        .querySelectorAll(
+            ".tf-btn"
+        )
+        .forEach(
+            function(button) {
+
+
+                button.addEventListener(
+                    "click",
+                    function() {
+
+
+                        const timeframe =
+                            this.dataset
+                                .timeframe;
+
+
+                        updateTimeframeUI(
+                            timeframe
+                        );
+
+
+                        loadTradingView(
+                            currentSymbol,
+                            timeframe
+                        );
+
+
+                        resetSignalData();
+
+
+                    }
+                );
+
+
+            }
+        );
+
+
+    /* ==========================================
+       INITIAL LOAD
+    ========================================== */
 
     updateSymbolUI(
-        currentSymbol
+        "BINANCE:BTCUSDT"
     );
 
 
-    /*
-       Load chart
-    */
+    updateTimeframeUI(
+        "15"
+    );
+
 
     loadTradingView(
-        currentSymbol
+        "BINANCE:BTCUSDT",
+        "15"
     );
-
-
-    /*
-       Reset signal
-    */
-
-    resetSignalData();
-
-
-    console.log(
-        "MY TRADING BOT initialized."
-    );
-
-    console.log(
-        "Active symbol:",
-        currentSymbol
-    );
-
-}
-
-
-/* =====================================================
-   START
-===================================================== */
-
-initializeBot();
 
 
 </script>
@@ -1563,4 +2087,4 @@ initializeBot();
 
 </body>
 
-</html>
+</html>tml
