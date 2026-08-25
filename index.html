@@ -1216,6 +1216,110 @@
 
     showWaitingState();
 
+<script>
+/* =========================================
+   MY TRADING BOT
+   STRONG SD MAGNET - ZONE DATA
+   ========================================= */
+
+const zoneData = {
+    symbol: "BTCUSDT",
+    timeframe: "15M",
+
+    demand: [
+        {
+            name: "D1",
+            price: "--",
+            score: 0,
+            state: "WAITING"
+        },
+        {
+            name: "D2",
+            price: "--",
+            score: 0,
+            state: "WAITING"
+        },
+        {
+            name: "D3",
+            price: "--",
+            score: 0,
+            state: "WAITING"
+        }
+    ],
+
+    supply: [
+        {
+            name: "S1",
+            price: "--",
+            score: 0,
+            state: "WAITING"
+        },
+        {
+            name: "S2",
+            price: "--",
+            score: 0,
+            state: "WAITING"
+        },
+        {
+            name: "S3",
+            price: "--",
+            score: 0,
+            state: "WAITING"
+        }
+    ]
+};
+
+
+/* =========================================
+   CHECK PRICE AGAINST ZONES
+   ========================================= */
+
+function checkZone(price) {
+
+    let result = {
+        type: "WAITING",
+        zone: null
+    };
+
+    [...zoneData.demand, ...zoneData.supply].forEach(zone => {
+
+        if (zone.price === "--") return;
+
+        const zonePrice = Number(zone.price);
+
+        if (isNaN(zonePrice)) return;
+
+        /*
+         * Zone proximity
+         * পরে এটাকে Strong SD Magnet-এর
+         * আসল zone range অনুযায়ী পরিবর্তন করব
+         */
+
+        const distance = Math.abs(price - zonePrice);
+
+        if (distance <= price * 0.001) {
+
+            result.zone = zone.name;
+
+            if (zone.name.startsWith("D")) {
+                result.type = "DEMAND";
+            } else {
+                result.type = "SUPPLY";
+            }
+        }
+    });
+
+    return result;
+}
+
+
+/* =========================================
+   TEST
+   ========================================= */
+
+console.log("MY TRADING BOT");
+console.log("Zone system loaded");
+console.log(zoneData);
 </script>
 
 </body>
