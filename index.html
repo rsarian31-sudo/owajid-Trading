@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Trading Bot</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #070b14;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        .header {
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            background: #0d1220;
+            border-bottom: 1px solid #20283a;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        .status {
+            color: #00e676;
+            font-size: 14px;
+        }
+
+        .container {
+            padding: 15px;
+        }
+
+        .chart {
+            width: 100%;
+            height: 650px;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #101522;
+        }
+
+        .panel {
+            margin-top: 15px;
+            padding: 20px;
+            background: #0d1220;
+            border: 1px solid #20283a;
+            border-radius: 15px;
+        }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .signal {
+            text-align: center;
+            padding: 25px;
+            border-radius: 15px;
+            background: #111827;
+        }
+
+        .signal-label {
+            font-size: 14px;
+            color: #8b95a7;
+        }
+
+        .signal-value {
+            margin-top: 10px;
+            font-size: 38px;
+            font-weight: bold;
+        }
+
+        .waiting {
+            color: #ffd54f;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .box {
+            background: #111827;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .box-title {
+            color: #8b95a7;
+            font-size: 12px;
+        }
+
+        .box-value {
+            margin-top: 7px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .strategy {
+            margin-top: 15px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .strategy-box {
+            padding: 12px;
+            background: #111827;
+            border-radius: 10px;
+        }
+
+        .strategy-box span {
+            float: right;
+            color: #00e676;
+        }
+
+        @media(max-width: 700px) {
+
+            .chart {
+                height: 500px;
+            }
+
+            .info-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .strategy {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="header">
+
+    <div class="logo">
+        MY TRADING BOT
+    </div>
+
+    <div class="status">
+        ● SYSTEM ONLINE
+    </div>
+
+</header>
+
+<main class="container">
+
+    <!-- TradingView Chart -->
+
+    <div class="chart">
+
+        <div class="tradingview-widget-container"
+             style="height:100%;width:100%">
+
+            <div class="tradingview-widget-container__widget"
+                 style="height:calc(100% - 32px);width:100%">
+            </div>
+
+            <script
+                type="text/javascript"
+                src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"
+                async>
+
+                {
+                    "autosize": true,
+                    "symbol": "BINANCE:BTCUSDT",
+                    "interval": "15",
+                    "timezone": "Asia/Kuala_Lumpur",
+                    "theme": "dark",
+                    "style": "1",
+                    "locale": "en",
+                    "enable_publishing": false,
+                    "allow_symbol_change": true,
+                    "calendar": false,
+                    "support_host": "https://www.tradingview.com"
+                }
+
+            </script>
+
+        </div>
+
+    </div>
+
+
+    <!-- Signal Panel -->
+
+    <section class="panel">
+
+        <div class="panel-title">
+            MARKET SIGNAL
+        </div>
+
+        <div class="signal">
+
+            <div class="signal-label">
+                CURRENT SIGNAL
+            </div>
+
+            <div class="signal-value waiting">
+                WAITING
+            </div>
+
+        </div>
+
+
+        <div class="info-grid">
+
+            <div class="box">
+                <div class="box-title">SYMBOL</div>
+                <div class="box-value">BTCUSDT</div>
+            </div>
+
+            <div class="box">
+                <div class="box-title">TIMEFRAME</div>
+                <div class="box-value">15M</div>
+            </div>
+
+            <div class="box">
+                <div class="box-title">SCORE</div>
+                <div class="box-value">0%</div>
+            </div>
+
+            <div class="box">
+                <div class="box-title">RR</div>
+                <div class="box-value">1:3</div>
+            </div>
+
+        </div>
+
+
+        <div class="strategy">
+
+            <div class="strategy-box">
+                Liquidity Sweep
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                MSS / CHOCH
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                BOS
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                Order Block
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                FVG
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                Displacement
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                HTF Trend
+                <span>○</span>
+            </div>
+
+            <div class="strategy-box">
+                Confirmation
+                <span>○</span>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>
