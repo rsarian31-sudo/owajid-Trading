@@ -1,5 +1,5 @@
 /**
- * MY TRADING BOT
+ * Owajid TRADING BOT
  * SIGNAL ENGINE
  * Cloudflare Worker
  *
