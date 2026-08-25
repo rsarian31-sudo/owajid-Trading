@@ -1,762 +1,533 @@
-/* =========================================================
-   MY TRADING BOT
-   SIGNAL ENGINE v1.0
+/**
+ * MY TRADING BOT
+ * SIGNAL ENGINE
+ * Cloudflare Worker
+ *
+ * Supports:
+ * Crypto  -> Binance
+ * Gold    -> Yahoo Finance
+ * Oil     -> Yahoo Finance
+ * Forex   -> Yahoo Finance
+ *
+ * Timeframes:
+ * 1M, 3M, 5M, 15M, 30M, 1H, 2H, 4H, 1D
+ *
+ * Analysis:
+ * Liquidity Sweep
+ * MSS / CHOCH
+ * BOS
+ * Order Block
+ * FVG
+ * Displacement
+ * HTF Trend
+ * Confirmation
+ * Supply / Demand
+ */
 
-   Supported:
-   - Crypto: Binance public market data
-   - Forex / Gold / Oil: Twelve Data API
-   - Timeframes: 1m, 5m, 15m, 30m, 1h, 4h, 1d
-   - Liquidity Sweep
-   - MSS / CHOCH
-   - BOS
-   - Order Block
-   - FVG
-   - Displacement
-   - HTF Trend
-   - Confirmation
-   - Supply / Demand
-   - Entry / SL / TP
-   - RR
-   - Score
+const CONFIG = {
+    CANDLE_LIMIT: 250,
+    MIN_CANDLES: 80,
 
-   IMPORTANT:
-   Twelve Data API key is optional.
-   Crypto works without an API key.
-   ========================================================= */
+    BINANCE_API:
+        "https://api.binance.com/api/v3/klines",
 
+    YAHOO_API:
+        "https://query1.finance.yahoo.com/v8/finance/chart/",
 
-/* =========================================================
-   CONFIGURATION
-   ========================================================= */
-
-const SIGNAL_ENGINE_CONFIG = {
-
-    refreshMs: 30000,
-
-    candleLimit: 200,
-
-    scoreForSignal: 6,
-
-    rr: 3,
-
-    htfMap: {
-        "1m": "15m",
-        "5m": "1h",
-        "15m": "4h",
-        "30m": "4h",
-        "1h": "4h",
-        "4h": "1d",
-        "1d": "1d"
-    },
-
-    /*
-       Add your Twelve Data API key here later if required.
-
-       Example:
-
-       twelveDataApiKey: "YOUR_KEY"
-
-       DO NOT put a secret/private exchange key here.
-       This engine only uses public market data.
-    */
-
-    twelveDataApiKey: "",
-
-    debug: true
+    CACHE_SECONDS: 15
 };
 
 
 /* =========================================================
-   GLOBAL STATE
-   ========================================================= */
+   CORS
+========================================================= */
 
-const SignalEngineState = {
-
-    symbol: "BINANCE:BTCUSDT",
-
-    timeframe: "15m",
-
-    candles: [],
-
-    htfCandles: [],
-
-    signal: "WAITING",
-
-    score: 0,
-
-    price: null,
-
-    entry: null,
-
-    stopLoss: null,
-
-    takeProfit: null,
-
-    rr: SIGNAL_ENGINE_CONFIG.rr,
-
-    analysis: {},
-
-    zones: [],
-
-    history: [],
-
-    running: false,
-
-    lastUpdate: null,
-
-    error: null
-};
-
-
-/* =========================================================
-   LOG
-   ========================================================= */
-
-function engineLog(...args) {
-
-    if (SIGNAL_ENGINE_CONFIG.debug) {
-
-        console.log(
-            "[MY TRADING BOT]",
-            ...args
-        );
-
-    }
-
-}
-
-
-/* =========================================================
-   TIMEFRAME NORMALIZATION
-   ========================================================= */
-
-function normalizeTimeframe(timeframe) {
-
-    const tf = String(timeframe || "15m")
-        .toLowerCase()
-        .trim();
-
-    const map = {
-
-        "1": "1m",
-        "1m": "1m",
-
-        "3": "3m",
-        "3m": "3m",
-
-        "5": "5m",
-        "5m": "5m",
-
-        "15": "15m",
-        "15m": "15m",
-
-        "30": "30m",
-        "30m": "30m",
-
-        "60": "1h",
-        "1h": "1h",
-
-        "120": "2h",
-        "2h": "2h",
-
-        "240": "4h",
-        "4h": "4h",
-
-        "360": "6h",
-        "6h": "6h",
-
-        "720": "12h",
-        "12h": "12h",
-
-        "d": "1d",
-        "1d": "1d"
+function corsHeaders() {
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers":
+            "Content-Type, Authorization",
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store"
     };
-
-    return map[tf] || "15m";
 }
 
 
 /* =========================================================
-   SYMBOL HELPERS
-   ========================================================= */
-
-function cleanSymbol(symbol) {
-
-    return String(symbol || "")
-        .trim()
-        .toUpperCase();
-
-}
-
-
-function getExchange(symbol) {
-
-    const parts = cleanSymbol(symbol).split(":");
-
-    return parts.length > 1
-        ? parts[0]
-        : "";
-
-}
-
-
-function getTicker(symbol) {
-
-    const value = cleanSymbol(symbol);
-
-    if (value.includes(":")) {
-
-        return value.split(":").pop();
-
-    }
-
-    return value;
-
-}
-
-
-function isCrypto(symbol) {
-
-    const value = cleanSymbol(symbol);
-
-    return (
-
-        value.startsWith("BINANCE:") ||
-
-        value.startsWith("BYBIT:") ||
-
-        value.startsWith("COINBASE:") ||
-
-        value.startsWith("OKX:")
-
-    );
-
-}
-
-
-function isForex(symbol) {
-
-    const value = cleanSymbol(symbol);
-
-    return (
-
-        value.startsWith("OANDA:") &&
-
-        !value.includes("XAU") &&
-
-        !value.includes("XAG")
-
-    );
-
-}
-
-
-function isGold(symbol) {
-
-    const value = cleanSymbol(symbol);
-
-    return (
-
-        value.includes("XAUUSD") ||
-
-        value.includes("XAU/USD")
-
-    );
-
-}
-
-
-function isOil(symbol) {
-
-    const value = cleanSymbol(symbol);
-
-    return (
-
-        value.includes("USOIL") ||
-
-        value.includes("WTI") ||
-
-        value.includes("XBRUSD") ||
-
-        value.includes("BRENT")
-
-    );
-
-}
-
-
-/* =========================================================
-   BINANCE SYMBOL
-   ========================================================= */
-
-function getBinanceSymbol(symbol) {
-
-    const ticker = getTicker(symbol);
-
-    return ticker
-        .replace("/", "")
-        .replace("-", "");
-
-}
-
-
-/* =========================================================
-   TIMEFRAME → BINANCE INTERVAL
-   ========================================================= */
-
-function getBinanceInterval(timeframe) {
-
-    const tf = normalizeTimeframe(timeframe);
-
-    const map = {
-
-        "1m": "1m",
-        "3m": "3m",
-        "5m": "5m",
-        "15m": "15m",
-        "30m": "30m",
-        "1h": "1h",
-        "2h": "2h",
-        "4h": "4h",
-        "6h": "6h",
-        "12h": "12h",
-        "1d": "1d"
-
-    };
-
-    return map[tf] || "15m";
-
-}
-
-
-/* =========================================================
-   TWELVE DATA INTERVAL
-   ========================================================= */
-
-function getTwelveInterval(timeframe) {
-
-    const tf = normalizeTimeframe(timeframe);
-
-    const map = {
-
-        "1m": "1min",
-        "5m": "5min",
-        "15m": "15min",
-        "30m": "30min",
-        "1h": "1h",
-        "4h": "4h",
-        "1d": "1day"
-
-    };
-
-    return map[tf] || "15min";
-
-}
-
-
-/* =========================================================
-   TWELVE DATA SYMBOL
-   ========================================================= */
-
-function getTwelveSymbol(symbol) {
-
-    const value = cleanSymbol(symbol);
-
-    if (isGold(value)) {
-
-        return "XAU/USD";
-
-    }
-
-    if (isOil(value)) {
-
-        return "WTI";
-
-    }
-
-    if (value.startsWith("OANDA:")) {
-
-        const pair =
-            value
-                .replace("OANDA:", "")
-                .replace("_", "/");
-
-        if (pair.length === 6) {
-
-            return pair.slice(0, 3) +
-                "/" +
-                pair.slice(3);
-
+   JSON RESPONSE
+========================================================= */
+
+function json(data, status = 200) {
+    return new Response(
+        JSON.stringify(data, null, 2),
+        {
+            status,
+            headers: corsHeaders()
         }
-
-        return pair;
-
-    }
-
-    return getTicker(value);
-
-}
-
-
-/* =========================================================
-   NUMBER HELPERS
-   ========================================================= */
-
-function num(value) {
-
-    const n = Number(value);
-
-    return Number.isFinite(n)
-        ? n
-        : null;
-
-}
-
-
-function roundPrice(value, digits = 5) {
-
-    if (!Number.isFinite(value)) {
-
-        return null;
-
-    }
-
-    return Number(
-        value.toFixed(digits)
     );
-
-}
-
-
-function getPriceDigits(price) {
-
-    if (!Number.isFinite(price)) {
-
-        return 2;
-
-    }
-
-    if (price >= 1000) {
-
-        return 2;
-
-    }
-
-    if (price >= 100) {
-
-        return 2;
-
-    }
-
-    if (price >= 10) {
-
-        return 3;
-
-    }
-
-    if (price >= 1) {
-
-        return 4;
-
-    }
-
-    return 6;
-
 }
 
 
 /* =========================================================
-   FETCH
-   ========================================================= */
+   TIMEFRAME MAP
+========================================================= */
 
-async function fetchJson(url) {
-
-    const response =
-        await fetch(url, {
-
-            method: "GET",
-
-            cache: "no-store",
-
-            headers: {
-
-                "Accept":
-                    "application/json"
-
-            }
-
-        });
+const BINANCE_INTERVALS = {
+    "1M": "1m",
+    "3M": "3m",
+    "5M": "5m",
+    "15M": "15m",
+    "30M": "30m",
+    "1H": "1h",
+    "2H": "2h",
+    "4H": "4h",
+    "6H": "6h",
+    "8H": "8h",
+    "12H": "12h",
+    "1D": "1d"
+};
 
 
-    if (!response.ok) {
+const YAHOO_INTERVALS = {
+    "1M": "1m",
+    "5M": "5m",
+    "15M": "15m",
+    "30M": "30m",
+    "1H": "60m",
+    "2H": "60m",
+    "4H": "60m",
+    "1D": "1d"
+};
 
-        throw new Error(
-            `HTTP ${response.status}`
-        );
 
+/* =========================================================
+   YAHOO RANGE
+========================================================= */
+
+function yahooRange(timeframe) {
+
+    switch (timeframe) {
+
+        case "1M":
+            return "5d";
+
+        case "5M":
+        case "15M":
+        case "30M":
+            return "1mo";
+
+        case "1H":
+        case "2H":
+        case "4H":
+            return "6mo";
+
+        case "1D":
+            return "2y";
+
+        default:
+            return "1mo";
+    }
+}
+
+
+/* =========================================================
+   SYMBOL NORMALIZATION
+========================================================= */
+
+function normalizeSymbol(input) {
+
+    if (!input) {
+        return "BINANCE:BTCUSDT";
     }
 
+    let symbol =
+        String(input)
+            .trim()
+            .toUpperCase();
 
-    const data =
-        await response.json();
+    return symbol;
+}
 
 
-    return data;
+/* =========================================================
+   DISPLAY SYMBOL
+========================================================= */
 
+function displaySymbol(symbol) {
+
+    if (symbol.includes(":")) {
+        return symbol.split(":").pop();
+    }
+
+    return symbol;
+}
+
+
+/* =========================================================
+   DETECT MARKET
+========================================================= */
+
+function detectMarket(symbol) {
+
+    if (symbol.startsWith("BINANCE:")) {
+        return "CRYPTO";
+    }
+
+    if (
+        symbol === "OANDA:XAUUSD" ||
+        symbol === "TVC:GOLD" ||
+        symbol.includes("XAUUSD")
+    ) {
+        return "GOLD";
+    }
+
+    if (
+        symbol === "TVC:USOIL" ||
+        symbol === "TVC:WTI" ||
+        symbol.includes("USOIL") ||
+        symbol.includes("WTI")
+    ) {
+        return "OIL";
+    }
+
+    if (
+        symbol.startsWith("OANDA:")
+    ) {
+        return "FOREX";
+    }
+
+    return "UNKNOWN";
+}
+
+
+/* =========================================================
+   YAHOO SYMBOL MAP
+========================================================= */
+
+function yahooSymbol(symbol) {
+
+    const clean =
+        symbol
+            .replace("OANDA:", "")
+            .replace("TVC:", "");
+
+    if (
+        clean === "XAUUSD" ||
+        clean === "GOLD"
+    ) {
+        return "XAUUSD=X";
+    }
+
+    if (
+        clean === "USOIL" ||
+        clean === "WTI"
+    ) {
+        return "CL=F";
+    }
+
+    if (
+        clean === "BRENT"
+    ) {
+        return "BZ=F";
+    }
+
+    const forexPairs = [
+        "EURUSD",
+        "GBPUSD",
+        "USDJPY",
+        "USDCHF",
+        "AUDUSD",
+        "USDCAD",
+        "NZDUSD",
+        "EURGBP",
+        "EURJPY",
+        "GBPJPY"
+    ];
+
+    if (forexPairs.includes(clean)) {
+        return clean + "=X";
+    }
+
+    return clean;
 }
 
 
 /* =========================================================
    FETCH BINANCE CANDLES
-   ========================================================= */
+========================================================= */
 
-async function fetchBinanceCandles(
-    symbol,
-    timeframe
-) {
+async function fetchBinance(symbol, timeframe) {
 
-    const binanceSymbol =
-        getBinanceSymbol(symbol);
+    const clean =
+        symbol
+            .replace("BINANCE:", "")
+            .toUpperCase();
 
     const interval =
-        getBinanceInterval(timeframe);
+        BINANCE_INTERVALS[timeframe] ||
+        "15m";
 
     const url =
-        "https://api.binance.com/api/v3/klines" +
+        `${CONFIG.BINANCE_API}` +
+        `?symbol=${encodeURIComponent(clean)}` +
+        `&interval=${interval}` +
+        `&limit=${CONFIG.CANDLE_LIMIT}`;
 
-        "?symbol=" +
-        encodeURIComponent(binanceSymbol) +
+    const response =
+        await fetch(url, {
+            headers: {
+                "User-Agent":
+                    "My-Trading-Bot/1.0"
+            }
+        });
 
-        "&interval=" +
-        encodeURIComponent(interval) +
+    if (!response.ok) {
 
-        "&limit=" +
-        SIGNAL_ENGINE_CONFIG.candleLimit;
-
-
-    engineLog(
-        "Binance request:",
-        url
-    );
-
+        throw new Error(
+            `Binance API error: ${response.status}`
+        );
+    }
 
     const data =
-        await fetchJson(url);
-
+        await response.json();
 
     if (!Array.isArray(data)) {
 
         throw new Error(
-            "Invalid Binance candle response"
+            "Invalid Binance candle data"
         );
-
     }
 
+    return data.map(c => ({
 
-    return data.map(row => ({
+        time: Number(c[0]),
 
-        time: Number(row[0]),
-
-        open: Number(row[1]),
-
-        high: Number(row[2]),
-
-        low: Number(row[3]),
-
-        close: Number(row[4]),
-
-        volume: Number(row[5])
+        open: Number(c[1]),
+        high: Number(c[2]),
+        low: Number(c[3]),
+        close: Number(c[4]),
+        volume: Number(c[5])
 
     }));
-
 }
 
 
 /* =========================================================
-   FETCH TWELVE DATA CANDLES
-   ========================================================= */
+   FETCH YAHOO CANDLES
+========================================================= */
 
-async function fetchTwelveDataCandles(
-    symbol,
-    timeframe
-) {
+async function fetchYahoo(symbol, timeframe) {
 
-    const apiKey =
-        SIGNAL_ENGINE_CONFIG
-            .twelveDataApiKey;
-
-
-    if (!apiKey) {
-
-        throw new Error(
-            "Twelve Data API key not configured"
-        );
-
-    }
-
-
-    const tdSymbol =
-        getTwelveSymbol(symbol);
+    const yahoo =
+        yahooSymbol(symbol);
 
     const interval =
-        getTwelveInterval(timeframe);
+        YAHOO_INTERVALS[timeframe] ||
+        "15m";
 
-
-    const params =
-        new URLSearchParams({
-
-            symbol: tdSymbol,
-
-            interval: interval,
-
-            outputsize:
-                String(
-                    SIGNAL_ENGINE_CONFIG
-                        .candleLimit
-                ),
-
-            apikey: apiKey
-
-        });
-
+    const range =
+        yahooRange(timeframe);
 
     const url =
-        "https://api.twelvedata.com/time_series?" +
-        params.toString();
+        `${CONFIG.YAHOO_API}` +
+        `${encodeURIComponent(yahoo)}` +
+        `?interval=${interval}` +
+        `&range=${range}` +
+        `&events=history`;
 
+    const response =
+        await fetch(url, {
+            headers: {
+                "User-Agent":
+                    "Mozilla/5.0"
+            }
+        });
 
-    engineLog(
-        "Twelve Data request:",
-        tdSymbol,
-        interval
-    );
+    if (!response.ok) {
 
+        throw new Error(
+            `Yahoo API error: ${response.status}`
+        );
+    }
 
-    const data =
-        await fetchJson(url);
+    const result =
+        await response.json();
 
+    const chart =
+        result &&
+        result.chart &&
+        result.chart.result &&
+        result.chart.result[0];
 
-    if (
-        data.status === "error" ||
-        data.code
+    if (!chart) {
+
+        throw new Error(
+            "Yahoo returned no market data"
+        );
+    }
+
+    const timestamps =
+        chart.timestamp || [];
+
+    const quote =
+        chart.indicators &&
+        chart.indicators.quote &&
+        chart.indicators.quote[0];
+
+    if (!quote) {
+
+        throw new Error(
+            "Yahoo candle data unavailable"
+        );
+    }
+
+    const candles = [];
+
+    for (
+        let i = 0;
+        i < timestamps.length;
+        i++
     ) {
 
-        throw new Error(
-            data.message ||
-            "Twelve Data API error"
-        );
+        const open = quote.open?.[i];
+        const high = quote.high?.[i];
+        const low = quote.low?.[i];
+        const close = quote.close?.[i];
+        const volume = quote.volume?.[i];
 
-    }
+        if (
+            open == null ||
+            high == null ||
+            low == null ||
+            close == null
+        ) {
+            continue;
+        }
 
-
-    if (!Array.isArray(data.values)) {
-
-        throw new Error(
-            "No candle data returned"
-        );
-
-    }
-
-
-    return data.values
-
-        .map(row => ({
+        candles.push({
 
             time:
-                new Date(
-                    row.datetime
-                ).getTime(),
+                Number(timestamps[i]) * 1000,
 
-            open:
-                Number(row.open),
-
-            high:
-                Number(row.high),
-
-            low:
-                Number(row.low),
-
-            close:
-                Number(row.close),
+            open: Number(open),
+            high: Number(high),
+            low: Number(low),
+            close: Number(close),
 
             volume:
-                Number(row.volume || 0)
+                Number(volume || 0)
 
-        }))
+        });
+    }
 
-        .reverse();
-
+    return candles.slice(
+        -CONFIG.CANDLE_LIMIT
+    );
 }
 
 
 /* =========================================================
-   UNIVERSAL CANDLE FETCHER
-   ========================================================= */
+   FETCH MARKET DATA
+========================================================= */
 
-async function fetchCandles(
+async function fetchMarketData(
     symbol,
     timeframe
 ) {
 
-    const value =
-        cleanSymbol(symbol);
+    const market =
+        detectMarket(symbol);
 
-    const tf =
-        normalizeTimeframe(timeframe);
+    if (market === "CRYPTO") {
 
-
-    if (isCrypto(value)) {
-
-        return await fetchBinanceCandles(
-            value,
-            tf
+        return await fetchBinance(
+            symbol,
+            timeframe
         );
-
     }
 
+    if (
+        market === "GOLD" ||
+        market === "OIL" ||
+        market === "FOREX"
+    ) {
 
-    return await fetchTwelveDataCandles(
-        value,
-        tf
+        return await fetchYahoo(
+            symbol,
+            timeframe
+        );
+    }
+
+    throw new Error(
+        `Unsupported market: ${symbol}`
     );
-
 }
 
 
 /* =========================================================
-   VALIDATE CANDLES
-   ========================================================= */
+   BASIC HELPERS
+========================================================= */
 
-function validateCandles(candles) {
+function last(arr) {
 
-    if (
-        !Array.isArray(candles) ||
-        candles.length < 30
-    ) {
-
-        return false;
-
-    }
+    return arr[arr.length - 1];
+}
 
 
-    return candles.every(c => (
+function previous(arr) {
 
-        Number.isFinite(c.open) &&
+    return arr[arr.length - 2];
+}
 
-        Number.isFinite(c.high) &&
 
-        Number.isFinite(c.low) &&
+function body(c) {
 
-        Number.isFinite(c.close)
+    return Math.abs(
+        c.close - c.open
+    );
+}
 
-    ));
 
+function range(c) {
+
+    return c.high - c.low;
+}
+
+
+function upperWick(c) {
+
+    return (
+        c.high -
+        Math.max(c.open, c.close)
+    );
+}
+
+
+function lowerWick(c) {
+
+    return (
+        Math.min(c.open, c.close) -
+        c.low
+    );
+}
+
+
+function bullish(c) {
+
+    return c.close > c.open;
+}
+
+
+function bearish(c) {
+
+    return c.close < c.open;
 }
 
 
 /* =========================================================
    ATR
-   ========================================================= */
+========================================================= */
 
 function calculateATR(
     candles,
@@ -764,17 +535,13 @@ function calculateATR(
 ) {
 
     if (
-        !Array.isArray(candles) ||
-        candles.length <= period
+        candles.length <
+        period + 1
     ) {
-
-        return null;
-
+        return 0;
     }
 
-
     const trs = [];
-
 
     for (
         let i = 1;
@@ -785,177 +552,49 @@ function calculateATR(
         const current =
             candles[i];
 
-        const previous =
+        const prev =
             candles[i - 1];
 
+        const tr =
+            Math.max(
 
-        const tr = Math.max(
-
-            current.high -
+                current.high -
                 current.low,
 
-            Math.abs(
-                current.high -
-                previous.close
-            ),
+                Math.abs(
+                    current.high -
+                    prev.close
+                ),
 
-            Math.abs(
-                current.low -
-                previous.close
-            )
+                Math.abs(
+                    current.low -
+                    prev.close
+                )
 
-        );
-
+            );
 
         trs.push(tr);
-
     }
-
-
-    if (trs.length < period) {
-
-        return null;
-
-    }
-
 
     const recent =
         trs.slice(-period);
 
+    if (!recent.length) {
+        return 0;
+    }
 
-    return recent.reduce(
-        (a, b) => a + b,
-        0
-    ) / recent.length;
-
+    return (
+        recent.reduce(
+            (a, b) => a + b,
+            0
+        ) / recent.length
+    );
 }
 
 
 /* =========================================================
-   EMA
-   ========================================================= */
-
-function calculateEMA(
-    candles,
-    period = 20
-) {
-
-    if (
-        !Array.isArray(candles) ||
-        candles.length < period
-    ) {
-
-        return null;
-
-    }
-
-
-    const closes =
-        candles.map(c => c.close);
-
-
-    const multiplier =
-        2 / (period + 1);
-
-
-    let ema =
-        closes
-            .slice(0, period)
-            .reduce(
-                (a, b) => a + b,
-                0
-            ) / period;
-
-
-    for (
-        let i = period;
-        i < closes.length;
-        i++
-    ) {
-
-        ema =
-            (
-                closes[i] -
-                ema
-            ) *
-            multiplier +
-            ema;
-
-    }
-
-
-    return ema;
-
-}
-
-
-/* =========================================================
-   MARKET TREND
-   ========================================================= */
-
-function detectTrend(candles) {
-
-    if (
-        !Array.isArray(candles) ||
-        candles.length < 50
-    ) {
-
-        return "NEUTRAL";
-
-    }
-
-
-    const ema20 =
-        calculateEMA(
-            candles,
-            20
-        );
-
-    const ema50 =
-        calculateEMA(
-            candles,
-            50
-        );
-
-    const last =
-        candles[candles.length - 1];
-
-
-    if (
-        ema20 !== null &&
-        ema50 !== null
-    ) {
-
-        if (
-            last.close > ema20 &&
-            ema20 > ema50
-        ) {
-
-            return "BULLISH";
-
-        }
-
-
-        if (
-            last.close < ema20 &&
-            ema20 < ema50
-        ) {
-
-            return "BEARISH";
-
-        }
-
-    }
-
-
-    return "NEUTRAL";
-
-}
-
-
-/* =========================================================
-   SWING HIGH / LOW
-   ========================================================= */
+   SWING HIGH
+========================================================= */
 
 function isSwingHigh(
     candles,
@@ -967,15 +606,11 @@ function isSwingHigh(
         index < strength ||
         index >= candles.length - strength
     ) {
-
         return false;
-
     }
-
 
     const high =
         candles[index].high;
-
 
     for (
         let i = 1;
@@ -987,28 +622,24 @@ function isSwingHigh(
             high <=
             candles[index - i].high
         ) {
-
             return false;
-
         }
-
 
         if (
             high <=
             candles[index + i].high
         ) {
-
             return false;
-
         }
-
     }
 
-
     return true;
-
 }
 
+
+/* =========================================================
+   SWING LOW
+========================================================= */
 
 function isSwingLow(
     candles,
@@ -1020,15 +651,11 @@ function isSwingLow(
         index < strength ||
         index >= candles.length - strength
     ) {
-
         return false;
-
     }
-
 
     const low =
         candles[index].low;
-
 
     for (
         let i = 1;
@@ -1040,39 +667,29 @@ function isSwingLow(
             low >=
             candles[index - i].low
         ) {
-
             return false;
-
         }
-
 
         if (
             low >=
             candles[index + i].low
         ) {
-
             return false;
-
         }
-
     }
 
-
     return true;
-
 }
 
 
 /* =========================================================
-   STRUCTURE POINTS
-   ========================================================= */
+   FIND SWINGS
+========================================================= */
 
-function getStructurePoints(candles) {
+function findSwings(candles) {
 
     const highs = [];
-
     const lows = [];
-
 
     for (
         let i = 2;
@@ -1089,16 +706,10 @@ function getStructurePoints(candles) {
         ) {
 
             highs.push({
-
                 index: i,
-
-                price:
-                    candles[i].high
-
+                price: candles[i].high
             });
-
         }
-
 
         if (
             isSwingLow(
@@ -1109,150 +720,107 @@ function getStructurePoints(candles) {
         ) {
 
             lows.push({
-
                 index: i,
-
-                price:
-                    candles[i].low
-
+                price: candles[i].low
             });
-
         }
-
     }
 
-
     return {
-
         highs,
-
         lows
-
     };
-
 }
 
 
 /* =========================================================
-   BOS
-   ========================================================= */
+   MARKET STRUCTURE
+========================================================= */
 
-function detectBOS(candles) {
+function analyzeStructure(candles) {
 
-    const structure =
-        getStructurePoints(candles);
+    const swings =
+        findSwings(candles);
 
+    const highs =
+        swings.highs;
 
-    const last =
-        candles[candles.length - 1];
+    const lows =
+        swings.lows;
 
+    let trend = "SIDEWAYS";
 
-    const previousHigh =
-        structure.highs.length
-            ? structure.highs[
-                structure.highs.length - 1
-              ]
-            : null;
-
-
-    const previousLow =
-        structure.lows.length
-            ? structure.lows[
-                structure.lows.length - 1
-              ]
-            : null;
-
+    let structure = "NONE";
 
     if (
-        previousHigh &&
-        last.close >
-        previousHigh.price
+        highs.length >= 2 &&
+        lows.length >= 2
     ) {
 
-        return {
+        const h1 =
+            highs[highs.length - 2].price;
 
-            detected: true,
+        const h2 =
+            highs[highs.length - 1].price;
 
-            direction: "BULLISH",
+        const l1 =
+            lows[lows.length - 2].price;
 
-            level:
-                previousHigh.price
+        const l2 =
+            lows[lows.length - 1].price;
 
-        };
+        if (
+            h2 > h1 &&
+            l2 > l1
+        ) {
 
+            trend = "BULLISH";
+            structure = "HH / HL";
+
+        } else if (
+            h2 < h1 &&
+            l2 < l1
+        ) {
+
+            trend = "BEARISH";
+            structure = "LH / LL";
+
+        }
     }
-
-
-    if (
-        previousLow &&
-        last.close <
-        previousLow.price
-    ) {
-
-        return {
-
-            detected: true,
-
-            direction: "BEARISH",
-
-            level:
-                previousLow.price
-
-        };
-
-    }
-
 
     return {
-
-        detected: false,
-
-        direction: "NEUTRAL",
-
-        level: null
-
+        trend,
+        structure,
+        swings
     };
-
 }
 
 
 /* =========================================================
    LIQUIDITY SWEEP
-   ========================================================= */
+========================================================= */
 
 function detectLiquiditySweep(
-    candles
+    candles,
+    structure
 ) {
 
-    const n =
-        candles.length;
-
-
-    if (n < 10) {
-
-        return {
-
-            detected: false,
-
-            direction: "NEUTRAL",
-
-            level: null
-
-        };
-
-    }
-
-
-    const last =
-        candles[n - 1];
-
+    const current =
+        last(candles);
 
     const lookback =
         candles.slice(
-            Math.max(0, n - 10),
-            n - 1
+            -15,
+            -1
         );
 
+    if (!lookback.length) {
+
+        return {
+            detected: false,
+            direction: null
+        };
+    }
 
     const previousHigh =
         Math.max(
@@ -1261,7 +829,6 @@ function detectLiquiditySweep(
             )
         );
 
-
     const previousLow =
         Math.min(
             ...lookback.map(
@@ -1269,208 +836,201 @@ function detectLiquiditySweep(
             )
         );
 
-
     /*
-       Bearish liquidity sweep:
-       price trades above previous high
-       but closes back below it.
-    */
+     * Bearish liquidity sweep:
+     * price takes previous high
+     * but closes back below it.
+     */
 
     if (
-        last.high >
-        previousHigh &&
-        last.close <
-        previousHigh
+        current.high >
+            previousHigh &&
+        current.close <
+            previousHigh
     ) {
 
         return {
-
             detected: true,
-
             direction: "BEARISH",
-
             level: previousHigh
-
         };
-
     }
 
 
     /*
-       Bullish liquidity sweep:
-       price trades below previous low
-       but closes back above it.
-    */
+     * Bullish liquidity sweep:
+     * price takes previous low
+     * but closes back above it.
+     */
 
     if (
-        last.low <
-        previousLow &&
-        last.close >
-        previousLow
+        current.low <
+            previousLow &&
+        current.close >
+            previousLow
     ) {
 
         return {
-
             detected: true,
-
             direction: "BULLISH",
-
             level: previousLow
-
         };
-
     }
-
 
     return {
-
         detected: false,
-
-        direction: "NEUTRAL",
-
+        direction: null,
         level: null
-
     };
-
 }
 
 
 /* =========================================================
    MSS / CHOCH
-   ========================================================= */
+========================================================= */
 
 function detectMSS(
-    candles
+    candles,
+    structure
 ) {
 
-    if (candles.length < 30) {
-
-        return {
-
-            detected: false,
-
-            direction: "NEUTRAL"
-
-        };
-
-    }
-
-
-    const structure =
-        getStructurePoints(candles);
-
+    const swings =
+        structure.swings;
 
     if (
-        structure.highs.length < 2 ||
-        structure.lows.length < 2
+        swings.highs.length < 2 ||
+        swings.lows.length < 2
     ) {
 
         return {
-
             detected: false,
-
-            direction: "NEUTRAL"
-
+            direction: null
         };
-
     }
-
-
-    const lastHigh =
-        structure.highs[
-            structure.highs.length - 1
-        ];
-
-    const prevHigh =
-        structure.highs[
-            structure.highs.length - 2
-        ];
-
-
-    const lastLow =
-        structure.lows[
-            structure.lows.length - 1
-        ];
-
-    const prevLow =
-        structure.lows[
-            structure.lows.length - 2
-        ];
-
 
     const current =
-        candles[candles.length - 1];
+        last(candles);
+
+    const previousHigh =
+        swings.highs[
+            swings.highs.length - 1
+        ].price;
+
+    const previousLow =
+        swings.lows[
+            swings.lows.length - 1
+        ].price;
 
 
     if (
-        lastHigh.price >
-        prevHigh.price &&
         current.close >
-        lastHigh.price
+        previousHigh
     ) {
 
         return {
-
             detected: true,
-
             direction: "BULLISH"
-
         };
-
     }
 
 
     if (
-        lastLow.price <
-        prevLow.price &&
         current.close <
-        lastLow.price
+        previousLow
     ) {
 
         return {
-
             detected: true,
-
             direction: "BEARISH"
-
         };
-
     }
 
 
     return {
-
         detected: false,
-
-        direction: "NEUTRAL"
-
+        direction: null
     };
+}
 
+
+/* =========================================================
+   BOS
+========================================================= */
+
+function detectBOS(
+    candles,
+    structure
+) {
+
+    const current =
+        last(candles);
+
+    const swings =
+        structure.swings;
+
+    if (
+        swings.highs.length < 2 ||
+        swings.lows.length < 2
+    ) {
+
+        return {
+            detected: false,
+            direction: null
+        };
+    }
+
+    const recentHigh =
+        swings.highs[
+            swings.highs.length - 1
+        ].price;
+
+    const recentLow =
+        swings.lows[
+            swings.lows.length - 1
+        ].price;
+
+
+    if (
+        current.close >
+        recentHigh
+    ) {
+
+        return {
+            detected: true,
+            direction: "BULLISH"
+        };
+    }
+
+
+    if (
+        current.close <
+        recentLow
+    ) {
+
+        return {
+            detected: true,
+            direction: "BEARISH"
+        };
+    }
+
+
+    return {
+        detected: false,
+        direction: null
+    };
 }
 
 
 /* =========================================================
    DISPLACEMENT
-   ========================================================= */
+========================================================= */
 
 function detectDisplacement(
     candles
 ) {
 
-    if (candles.length < 20) {
-
-        return {
-
-            detected: false,
-
-            direction: "NEUTRAL",
-
-            strength: 0
-
-        };
-
-    }
-
+    const current =
+        last(candles);
 
     const atr =
         calculateATR(
@@ -1478,1085 +1038,526 @@ function detectDisplacement(
             14
         );
 
-
     if (!atr) {
 
         return {
-
             detected: false,
-
-            direction: "NEUTRAL",
-
-            strength: 0
-
+            direction: null
         };
+    }
 
+    const currentBody =
+        body(current);
+
+    const strong =
+        currentBody >=
+        atr * 1.25;
+
+    if (!strong) {
+
+        return {
+            detected: false,
+            direction: null
+        };
     }
 
 
-    const last =
-        candles[candles.length - 1];
-
-
-    const body =
-        Math.abs(
-            last.close -
-            last.open
-        );
-
-
-    const range =
-        last.high -
-        last.low;
-
-
-    const bodyRatio =
-        range > 0
-            ? body / range
-            : 0;
-
-
-    const strength =
-        body / atr;
-
-
-    const bullish =
-        last.close >
-        last.open;
-
-
-    const bearish =
-        last.close <
-        last.open;
-
-
-    if (
-        strength >= 1.5 &&
-        bodyRatio >= 0.65
-    ) {
+    if (bullish(current)) {
 
         return {
-
             detected: true,
-
-            direction:
-                bullish
-                    ? "BULLISH"
-                    : bearish
-                        ? "BEARISH"
-                        : "NEUTRAL",
-
-            strength
-
+            direction: "BULLISH"
         };
+    }
 
+
+    if (bearish(current)) {
+
+        return {
+            detected: true,
+            direction: "BEARISH"
+        };
     }
 
 
     return {
-
         detected: false,
-
-        direction: "NEUTRAL",
-
-        strength
-
+        direction: null
     };
-
 }
 
 
 /* =========================================================
    FVG
-   ========================================================= */
+========================================================= */
 
 function detectFVG(
     candles
 ) {
 
-    if (candles.length < 5) {
+    if (
+        candles.length < 3
+    ) {
 
         return {
-
             detected: false,
-
-            direction: "NEUTRAL",
-
+            direction: null,
             zone: null
-
         };
-
     }
-
-
-    const n =
-        candles.length;
-
 
     const a =
-        candles[n - 3];
+        candles[candles.length - 3];
 
     const b =
-        candles[n - 2];
+        candles[candles.length - 2];
 
     const c =
-        candles[n - 1];
+        candles[candles.length - 1];
 
 
     /*
-       Bullish FVG:
-       candle A high < candle C low
-    */
+     * Bullish FVG
+     */
 
     if (
-        a.high <
-        c.low
+        c.low > a.high
     ) {
 
         return {
-
             detected: true,
-
             direction: "BULLISH",
-
             zone: {
-
                 low: a.high,
-
                 high: c.low
-
             }
-
         };
-
     }
 
 
     /*
-       Bearish FVG:
-       candle A low > candle C high
-    */
+     * Bearish FVG
+     */
 
     if (
-        a.low >
-        c.high
+        c.high < a.low
     ) {
 
         return {
-
             detected: true,
-
             direction: "BEARISH",
-
             zone: {
-
                 low: c.high,
-
                 high: a.low
-
             }
-
         };
-
     }
 
 
     return {
-
         detected: false,
-
-        direction: "NEUTRAL",
-
+        direction: null,
         zone: null
-
     };
-
 }
 
 
 /* =========================================================
    ORDER BLOCK
-   ========================================================= */
+========================================================= */
 
 function detectOrderBlock(
     candles
 ) {
 
-    if (candles.length < 10) {
+    if (
+        candles.length < 8
+    ) {
 
         return {
-
             detected: false,
-
-            direction: "NEUTRAL",
-
+            direction: null,
             zone: null
-
         };
-
     }
 
-
-    const displacement =
-        detectDisplacement(
-            candles
+    const atr =
+        calculateATR(
+            candles,
+            14
         );
 
-
-    if (!displacement.detected) {
+    if (!atr) {
 
         return {
-
             detected: false,
-
-            direction: "NEUTRAL",
-
+            direction: null,
             zone: null
-
         };
-
     }
 
 
-    const index =
-        candles.length - 2;
-
-
-    const candle =
-        candles[index];
-
-
-    /*
-       Bullish OB:
-       Last bearish candle before bullish displacement.
-    */
-
-    if (
-        displacement.direction ===
-        "BULLISH"
+    for (
+        let i =
+            candles.length - 5;
+        i >=
+            candles.length - 8;
+        i--
     ) {
 
-        for (
-            let i = index;
-            i >= Math.max(0, index - 5);
-            i--
+        const candle =
+            candles[i];
+
+        const next =
+            candles[i + 1];
+
+        if (!next) continue;
+
+
+        /*
+         * Bullish OB:
+         * bearish candle followed by
+         * strong bullish expansion.
+         */
+
+        if (
+            bearish(candle) &&
+            bullish(next) &&
+            body(next) > atr * 0.8
         ) {
 
-            const c =
-                candles[i];
-
-            if (
-                c.close <
-                c.open
-            ) {
-
-                return {
-
-                    detected: true,
-
-                    direction: "BULLISH",
-
-                    zone: {
-
-                        low: c.low,
-
-                        high: c.open
-
-                    }
-
-                };
-
-            }
-
+            return {
+                detected: true,
+                direction: "BULLISH",
+                zone: {
+                    low: candle.low,
+                    high: candle.high
+                }
+            };
         }
 
-    }
 
+        /*
+         * Bearish OB
+         */
 
-    /*
-       Bearish OB:
-       Last bullish candle before bearish displacement.
-    */
-
-    if (
-        displacement.direction ===
-        "BEARISH"
-    ) {
-
-        for (
-            let i = index;
-            i >= Math.max(0, index - 5);
-            i--
+        if (
+            bullish(candle) &&
+            bearish(next) &&
+            body(next) > atr * 0.8
         ) {
 
-            const c =
-                candles[i];
-
-            if (
-                c.close >
-                c.open
-            ) {
-
-                return {
-
-                    detected: true,
-
-                    direction: "BEARISH",
-
-                    zone: {
-
-                        low: c.open,
-
-                        high: c.high
-
-                    }
-
-                };
-
-            }
-
+            return {
+                detected: true,
+                direction: "BEARISH",
+                zone: {
+                    low: candle.low,
+                    high: candle.high
+                }
+            };
         }
-
     }
 
 
     return {
-
         detected: false,
-
-        direction: "NEUTRAL",
-
+        direction: null,
         zone: null
-
     };
+}
 
+
+/* =========================================================
+   SUPPLY / DEMAND
+========================================================= */
+
+function findZones(candles) {
+
+    const demand = [];
+    const supply = [];
+
+    const swings =
+        findSwings(candles);
+
+
+    /*
+     * Demand zones
+     */
+
+    for (
+        let i =
+            Math.max(
+                0,
+                swings.lows.length - 5
+            );
+        i <
+            swings.lows.length;
+        i++
+    ) {
+
+        const index =
+            swings.lows[i].index;
+
+        const candle =
+            candles[index];
+
+        demand.push({
+
+            low: candle.low,
+            high: candle.high,
+
+            score: 1,
+
+            status: "WAITING"
+
+        });
+    }
+
+
+    /*
+     * Supply zones
+     */
+
+    for (
+        let i =
+            Math.max(
+                0,
+                swings.highs.length - 5
+            );
+        i <
+            swings.highs.length;
+        i++
+    ) {
+
+        const index =
+            swings.highs[i].index;
+
+        const candle =
+            candles[index];
+
+        supply.push({
+
+            low: candle.low,
+            high: candle.high,
+
+            score: 1,
+
+            status: "WAITING"
+
+        });
+    }
+
+
+    return {
+        demand:
+            demand.slice(-3),
+        supply:
+            supply.slice(-3)
+    };
+}
+
+
+/* =========================================================
+   ZONE DISTANCE
+========================================================= */
+
+function nearestZone(
+    price,
+    zones
+) {
+
+    let nearest = null;
+    let distance = Infinity;
+
+    for (
+        const zone of zones
+    ) {
+
+        const center =
+            (
+                zone.low +
+                zone.high
+            ) / 2;
+
+        const d =
+            Math.abs(
+                price - center
+            );
+
+        if (d < distance) {
+
+            distance = d;
+
+            nearest = {
+                ...zone,
+                distance: d
+            };
+        }
+    }
+
+    return nearest;
+}
+
+
+/* =========================================================
+   HTF TREND
+========================================================= */
+
+function calculateHTFTrend(
+    candles
+) {
+
+    if (
+        candles.length < 40
+    ) {
+        return "SIDEWAYS";
+    }
+
+    const recent =
+        candles.slice(-20);
+
+    const older =
+        candles.slice(-40, -20);
+
+    const recentAverage =
+        recent.reduce(
+            (sum, c) =>
+                sum + c.close,
+            0
+        ) / recent.length;
+
+    const olderAverage =
+        older.reduce(
+            (sum, c) =>
+                sum + c.close,
+            0
+        ) / older.length;
+
+
+    const difference =
+        recentAverage -
+        olderAverage;
+
+    const threshold =
+        olderAverage * 0.001;
+
+
+    if (
+        difference > threshold
+    ) {
+        return "BULLISH";
+    }
+
+
+    if (
+        difference < -threshold
+    ) {
+        return "BEARISH";
+    }
+
+
+    return "SIDEWAYS";
 }
 
 
 /* =========================================================
    CONFIRMATION
-   ========================================================= */
+========================================================= */
 
 function detectConfirmation(
     candles,
     direction
 ) {
 
-    if (candles.length < 5) {
-
-        return false;
-
-    }
-
-
-    const last =
-        candles[candles.length - 1];
-
+    const current =
+        last(candles);
 
     const previous =
-        candles[candles.length - 2];
-
+        previous(candles);
 
     if (
-        direction === "BULLISH"
+        !current ||
+        !previous
+    ) {
+        return false;
+    }
+
+
+    /*
+     * Bullish confirmation:
+     * current candle closes above
+     * previous candle high.
+     */
+
+    if (
+        direction === "BULLISH" &&
+        current.close >
+            previous.high
     ) {
 
-        return (
+        return true;
+    }
 
-            last.close >
-            last.open &&
 
-            last.close >
-            previous.high
+    /*
+     * Bearish confirmation
+     */
 
-        );
+    if (
+        direction === "BEARISH" &&
+        current.close <
+            previous.low
+    ) {
 
+        return true;
+    }
+
+
+    /*
+     * Engulfing confirmation
+     */
+
+    if (
+        direction === "BULLISH" &&
+        bullish(current) &&
+        bearish(previous) &&
+        current.close >
+            previous.open &&
+        current.open <=
+            previous.close
+    ) {
+
+        return true;
     }
 
 
     if (
-        direction === "BEARISH"
+        direction === "BEARISH" &&
+        bearish(current) &&
+        bullish(previous) &&
+        current.close <
+            previous.open &&
+        current.open >=
+            previous.close
     ) {
 
-        return (
-
-            last.close <
-            last.open &&
-
-            last.close <
-            previous.low
-
-        );
-
+        return true;
     }
 
 
     return false;
-
 }
 
 
 /* =========================================================
-   SUPPLY / DEMAND ZONES
-   ========================================================= */
+   MAGNET
+========================================================= */
 
-function detectZones(
-    candles
-) {
-
-    const demand = [];
-
-    const supply = [];
-
-
-    if (candles.length < 30) {
-
-        return {
-
-            demand,
-
-            supply
-
-        };
-
-    }
-
-
-    const structure =
-        getStructurePoints(
-            candles
-        );
-
-
-    /*
-       Recent swing lows = demand.
-    */
-
-    structure.lows
-        .slice(-3)
-        .reverse()
-        .forEach((point, index) => {
-
-            const candle =
-                candles[point.index];
-
-            demand.push({
-
-                id:
-                    `D${index + 1}`,
-
-                low:
-                    candle.low,
-
-                high:
-                    Math.max(
-                        candle.open,
-                        candle.close
-                    ),
-
-                score: 0,
-
-                status:
-                    "WAITING"
-
-            });
-
-        });
-
-
-    /*
-       Recent swing highs = supply.
-    */
-
-    structure.highs
-        .slice(-3)
-        .reverse()
-        .forEach((point, index) => {
-
-            const candle =
-                candles[point.index];
-
-            supply.push({
-
-                id:
-                    `S${index + 1}`,
-
-                low:
-                    Math.min(
-                        candle.open,
-                        candle.close
-                    ),
-
-                high:
-                    candle.high,
-
-                score: 0,
-
-                status:
-                    "WAITING"
-
-            });
-
-        });
-
-
-    return {
-
-        demand,
-
-        supply
-
-    };
-
-}
-
-
-/* =========================================================
-   ZONE DISTANCE
-   ========================================================= */
-
-function priceInsideZone(
+function calculateMagnet(
     price,
-    zone
-) {
-
-    return (
-
-        price >= zone.low &&
-        price <= zone.high
-
-    );
-
-}
-
-
-function zoneDistance(
-    price,
-    zone
-) {
-
-    if (priceInsideZone(price, zone)) {
-
-        return 0;
-
-    }
-
-
-    if (price < zone.low) {
-
-        return zone.low - price;
-
-    }
-
-
-    return price - zone.high;
-
-}
-
-
-/* =========================================================
-   NEAREST ZONE
-   ========================================================= */
-
-function getNearestZone(
-    price,
-    zones
-) {
-
-    if (
-        !Number.isFinite(price) ||
-        !Array.isArray(zones) ||
-        !zones.length
-    ) {
-
-        return null;
-
-    }
-
-
-    return zones
-        .slice()
-        .sort(
-            (a, b) =>
-                zoneDistance(price, a) -
-                zoneDistance(price, b)
-        )[0];
-
-}
-
-
-/* =========================================================
-   DIRECTION SCORE
-   ========================================================= */
-
-function calculateDirection(
-    analysis
-) {
-
-    let bullish = 0;
-
-    let bearish = 0;
-
-
-    const add = (
-        result,
-        points = 1
-    ) => {
-
-        if (!result) {
-
-            return;
-
-        }
-
-
-        if (
-            result.direction ===
-            "BULLISH"
-        ) {
-
-            bullish += points;
-
-        }
-
-
-        if (
-            result.direction ===
-            "BEARISH"
-        ) {
-
-            bearish += points;
-
-        }
-
-    };
-
-
-    add(
-        analysis.liquiditySweep,
-        2
-    );
-
-    add(
-        analysis.mss,
-        2
-    );
-
-    add(
-        analysis.bos,
-        1
-    );
-
-    add(
-        analysis.fvg,
-        1
-    );
-
-    add(
-        analysis.displacement,
-        1
-    );
-
-    add(
-        analysis.orderBlock,
-        1
-    );
-
-
-    if (
-        analysis.htfTrend ===
-        "BULLISH"
-    ) {
-
-        bullish += 2;
-
-    }
-
-
-    if (
-        analysis.htfTrend ===
-        "BEARISH"
-    ) {
-
-        bearish += 2;
-
-    }
-
-
-    if (
-        analysis.confirmation ===
-        "BULLISH"
-    ) {
-
-        bullish += 1;
-
-    }
-
-
-    if (
-        analysis.confirmation ===
-        "BEARISH"
-    ) {
-
-        bearish += 1;
-
-    }
-
-
-    if (
-        bullish >
-        bearish
-    ) {
-
-        return {
-
-            direction: "BULLISH",
-
-            score:
-                Math.min(
-                    10,
-                    bullish
-                )
-
-        };
-
-    }
-
-
-    if (
-        bearish >
-        bullish
-    ) {
-
-        return {
-
-            direction: "BEARISH",
-
-            score:
-                Math.min(
-                    10,
-                    bearish
-                )
-
-        };
-
-    }
-
-
-    return {
-
-        direction: "NEUTRAL",
-
-        score:
-            Math.min(
-                10,
-                Math.max(
-                    bullish,
-                    bearish
-                )
-            )
-
-    };
-
-}
-
-
-/* =========================================================
-   ENTRY / SL / TP
-   ========================================================= */
-
-function calculateTradeLevels(
-    candles,
+    zones,
     direction
 ) {
-
-    const last =
-        candles[candles.length - 1];
-
-
-    const price =
-        last.close;
-
-
-    const atr =
-        calculateATR(
-            candles,
-            14
-        );
-
-
-    if (!atr) {
-
-        return {
-
-            entry: price,
-
-            stopLoss: null,
-
-            takeProfit: null
-
-        };
-
-    }
-
-
-    const buffer =
-        atr * 0.25;
-
-
-    if (
-        direction === "BULLISH"
-    ) {
-
-        const stopLoss =
-            price -
-            atr -
-            buffer;
-
-
-        const risk =
-            price -
-            stopLoss;
-
-
-        const takeProfit =
-            price +
-            risk *
-            SIGNAL_ENGINE_CONFIG.rr;
-
-
-        return {
-
-            entry: price,
-
-            stopLoss,
-
-            takeProfit
-
-        };
-
-    }
-
-
-    if (
-        direction === "BEARISH"
-    ) {
-
-        const stopLoss =
-            price +
-            atr +
-            buffer;
-
-
-        const risk =
-            stopLoss -
-            price;
-
-
-        const takeProfit =
-            price -
-            risk *
-            SIGNAL_ENGINE_CONFIG.rr;
-
-
-        return {
-
-            entry: price,
-
-            stopLoss,
-
-            takeProfit
-
-        };
-
-    }
-
-
-    return {
-
-        entry: price,
-
-        stopLoss: null,
-
-        takeProfit: null
-
-    };
-
-}
-
-
-/* =========================================================
-   MAIN ANALYSIS
-   ========================================================= */
-
-function analyzeMarket(
-    candles,
-    htfCandles
-) {
-
-    if (!validateCandles(candles)) {
-
-        throw new Error(
-            "Not enough candle data"
-        );
-
-    }
-
-
-    const last =
-        candles[candles.length - 1];
-
-
-    const liquiditySweep =
-        detectLiquiditySweep(
-            candles
-        );
-
-
-    const mss =
-        detectMSS(
-            candles
-        );
-
-
-    const bos =
-        detectBOS(
-            candles
-        );
-
-
-    const fvg =
-        detectFVG(
-            candles
-        );
-
-
-    const displacement =
-        detectDisplacement(
-            candles
-        );
-
-
-    const orderBlock =
-        detectOrderBlock(
-            candles
-        );
-
-
-    const htfTrend =
-        detectTrend(
-            htfCandles &&
-            htfCandles.length
-                ? htfCandles
-                : candles
-        );
-
-
-    let confirmation =
-        null;
-
-
-    if (
-        liquiditySweep.detected
-    ) {
-
-        confirmation =
-            detectConfirmation(
-                candles,
-                liquiditySweep.direction
-            )
-                ? liquiditySweep.direction
-                : null;
-
-    }
-
-
-    if (!confirmation) {
-
-        if (
-            bos.detected
-        ) {
-
-            confirmation =
-                detectConfirmation(
-                    candles,
-                    bos.direction
-                )
-                    ? bos.direction
-                    : null;
-
-        }
-
-    }
-
-
-    const analysis = {
-
-        liquiditySweep,
-
-        mss,
-
-        bos,
-
-        fvg,
-
-        displacement,
-
-        orderBlock,
-
-        htfTrend,
-
-        confirmation
-
-    };
-
-
-    const direction =
-        calculateDirection(
-            analysis
-        );
-
-
-    let signal =
-        "WAITING";
-
-
-    if (
-        direction.direction ===
-        "BULLISH" &&
-        direction.score >=
-        SIGNAL_ENGINE_CONFIG.scoreForSignal
-    ) {
-
-        signal = "BUY";
-
-    }
-
-
-    if (
-        direction.direction ===
-        "BEARISH" &&
-        direction.score >=
-        SIGNAL_ENGINE_CONFIG.scoreForSignal
-    ) {
-
-        signal = "SELL";
-
-    }
-
-
-    const trade =
-        calculateTradeLevels(
-            candles,
-            direction.direction
-        );
-
-
-    const zones =
-        detectZones(
-            candles
-        );
-
 
     const allZones = [
 
@@ -2576,930 +1577,1158 @@ function analyzeMarket(
 
     ];
 
+    if (!allZones.length) {
 
-    const nearest =
-        getNearestZone(
-            last.close,
-            allZones
+        return {
+            status: "NONE",
+            zone: null
+        };
+    }
+
+    let nearest = null;
+    let distance = Infinity;
+
+    for (
+        const zone of allZones
+    ) {
+
+        const center =
+            (
+                zone.low +
+                zone.high
+            ) / 2;
+
+        const d =
+            Math.abs(
+                price - center
+            );
+
+        if (d < distance) {
+
+            distance = d;
+            nearest = zone;
+        }
+    }
+
+
+    if (!nearest) {
+
+        return {
+            status: "NONE",
+            zone: null
+        };
+    }
+
+
+    return {
+        status:
+            nearest.type === "DEMAND"
+                ? "DEMAND MAGNET"
+                : "SUPPLY MAGNET",
+
+        zone: nearest
+    };
+}
+
+
+/* =========================================================
+   SCORE ENGINE
+========================================================= */
+
+function calculateScore(
+    results,
+    direction
+) {
+
+    let score = 0;
+
+    const checklist = {};
+
+
+    /*
+     * Liquidity Sweep
+     */
+
+    checklist.liquiditySweep =
+        results.liquidity.detected &&
+        results.liquidity.direction ===
+            direction;
+
+    if (
+        checklist.liquiditySweep
+    ) {
+        score++;
+    }
+
+
+    /*
+     * MSS
+     */
+
+    checklist.mss =
+        results.mss.detected &&
+        results.mss.direction ===
+            direction;
+
+    if (checklist.mss) {
+        score++;
+    }
+
+
+    /*
+     * BOS
+     */
+
+    checklist.bos =
+        results.bos.detected &&
+        results.bos.direction ===
+            direction;
+
+    if (checklist.bos) {
+        score++;
+    }
+
+
+    /*
+     * Order Block
+     */
+
+    checklist.orderBlock =
+        results.orderBlock.detected &&
+        results.orderBlock.direction ===
+            direction;
+
+    if (checklist.orderBlock) {
+        score++;
+    }
+
+
+    /*
+     * FVG
+     */
+
+    checklist.fvg =
+        results.fvg.detected &&
+        results.fvg.direction ===
+            direction;
+
+    if (checklist.fvg) {
+        score++;
+    }
+
+
+    /*
+     * Displacement
+     */
+
+    checklist.displacement =
+        results.displacement.detected &&
+        results.displacement.direction ===
+            direction;
+
+    if (checklist.displacement) {
+        score++;
+    }
+
+
+    /*
+     * HTF Trend
+     */
+
+    checklist.htfTrend =
+        results.htfTrend ===
+        direction;
+
+    if (checklist.htfTrend) {
+        score++;
+    }
+
+
+    /*
+     * Confirmation
+     */
+
+    checklist.confirmation =
+        results.confirmation;
+
+    if (checklist.confirmation) {
+        score++;
+    }
+
+
+    return {
+        score,
+        checklist
+    };
+}
+
+
+/* =========================================================
+   SIGNAL DECISION
+========================================================= */
+
+function determineSignal(
+    bullishScore,
+    bearishScore
+) {
+
+    /*
+     * Strong setup
+     */
+
+    if (
+        bullishScore >= 6 &&
+        bullishScore >
+            bearishScore
+    ) {
+
+        return "BUY";
+    }
+
+
+    if (
+        bearishScore >= 6 &&
+        bearishScore >
+            bullishScore
+    ) {
+
+        return "SELL";
+    }
+
+
+    return "WAITING";
+}
+
+
+/* =========================================================
+   ENTRY / SL / TP
+========================================================= */
+
+function calculateTradeLevels(
+    candles,
+    signal
+) {
+
+    const price =
+        last(candles).close;
+
+    const atr =
+        calculateATR(
+            candles,
+            14
         );
+
+    if (
+        !atr ||
+        signal === "WAITING"
+    ) {
+
+        return {
+            entry: null,
+            stopLoss: null,
+            takeProfit: null,
+            rr: "1:3"
+        };
+    }
+
+
+    let entry =
+        price;
+
+    let stopLoss;
+    let takeProfit;
+
+
+    if (
+        signal === "BUY"
+    ) {
+
+        stopLoss =
+            entry - atr;
+
+        takeProfit =
+            entry +
+            atr * 3;
+
+    } else {
+
+        stopLoss =
+            entry + atr;
+
+        takeProfit =
+            entry -
+            atr * 3;
+    }
 
 
     return {
 
-        signal,
-
-        score:
-            direction.score,
-
-        direction:
-            direction.direction,
-
-        price:
-            last.close,
-
         entry:
-            trade.entry,
+            roundPrice(entry),
 
         stopLoss:
-            trade.stopLoss,
+            roundPrice(stopLoss),
 
         takeProfit:
-            trade.takeProfit,
+            roundPrice(takeProfit),
 
-        rr:
-            SIGNAL_ENGINE_CONFIG.rr,
-
-        analysis,
-
-        zones,
-
-        nearestZone:
-            nearest
+        rr: "1:3"
 
     };
-
 }
 
 
 /* =========================================================
-   HISTORY
-   ========================================================= */
+   PRICE ROUNDING
+========================================================= */
 
-function addHistory(result) {
-
-    if (!result) {
-
-        return;
-
-    }
-
-
-    if (
-        result.signal ===
-        "WAITING"
-    ) {
-
-        return;
-
-    }
-
-
-    const item = {
-
-        time:
-            new Date().toISOString(),
-
-        symbol:
-            SignalEngineState.symbol,
-
-        timeframe:
-            SignalEngineState.timeframe,
-
-        signal:
-            result.signal,
-
-        score:
-            result.score,
-
-        entry:
-            result.entry,
-
-        stopLoss:
-            result.stopLoss,
-
-        takeProfit:
-            result.takeProfit
-
-    };
-
-
-    const previous =
-        SignalEngineState.history[0];
-
-
-    if (
-        previous &&
-        previous.signal === item.signal &&
-        previous.symbol === item.symbol &&
-        previous.timeframe === item.timeframe
-    ) {
-
-        return;
-
-    }
-
-
-    SignalEngineState.history
-        .unshift(item);
-
-
-    SignalEngineState.history =
-        SignalEngineState.history
-            .slice(0, 20);
-
-
-    saveHistory();
-
-}
-
-
-/* =========================================================
-   LOCAL STORAGE
-   ========================================================= */
-
-function saveHistory() {
-
-    try {
-
-        localStorage.setItem(
-
-            "myTradingBotAlertHistory",
-
-            JSON.stringify(
-                SignalEngineState.history
-            )
-
-        );
-
-    } catch (error) {
-
-        engineLog(
-            "Could not save history",
-            error
-        );
-
-    }
-
-}
-
-
-function loadHistory() {
-
-    try {
-
-        const value =
-            localStorage.getItem(
-                "myTradingBotAlertHistory"
-            );
-
-
-        if (value) {
-
-            const data =
-                JSON.parse(value);
-
-
-            if (Array.isArray(data)) {
-
-                SignalEngineState.history =
-                    data.slice(0, 20);
-
-            }
-
-        }
-
-    } catch (error) {
-
-        engineLog(
-            "Could not load history",
-            error
-        );
-
-    }
-
-}
-
-
-/* =========================================================
-   UI UPDATE
-   ========================================================= */
-
-function dispatchEngineEvent(
-    name,
-    detail
+function roundPrice(
+    price
 ) {
 
-    try {
-
-        window.dispatchEvent(
-
-            new CustomEvent(
-                name,
-                {
-                    detail
-                }
-            )
-
-        );
-
-    } catch (error) {
-
-        engineLog(
-            "Event error:",
-            error
-        );
-
+    if (
+        price == null
+    ) {
+        return null;
     }
 
-}
+    if (
+        price >= 1000
+    ) {
+        return Number(
+            price.toFixed(2)
+        );
+    }
 
+    if (
+        price >= 1
+    ) {
+        return Number(
+            price.toFixed(4)
+        );
+    }
 
-function sendUIUpdate() {
-
-    const state = {
-
-        ...SignalEngineState,
-
-        displaySymbol:
-            getTicker(
-                SignalEngineState.symbol
-            )
-
-    };
-
-
-    dispatchEngineEvent(
-        "tradingBotEngineUpdate",
-        state
+    return Number(
+        price.toFixed(6)
     );
-
 }
 
 
 /* =========================================================
-   RUN ANALYSIS
-   ========================================================= */
+   BUILD ZONE RESPONSE
+========================================================= */
 
-async function runSignalEngine() {
+function formatZones(
+    zones
+) {
 
-    if (
-        SignalEngineState.running
-    ) {
+    return {
 
-        return;
+        demand:
+            zones.demand.map(
+                (z, index) => ({
+                    name:
+                        `D${index + 1}`,
 
-    }
+                    low:
+                        roundPrice(z.low),
+
+                    high:
+                        roundPrice(z.high),
+
+                    score:
+                        z.score,
+
+                    status:
+                        z.status
+                })
+            ),
+
+        supply:
+            zones.supply.map(
+                (z, index) => ({
+                    name:
+                        `S${index + 1}`,
+
+                    low:
+                        roundPrice(z.low),
+
+                    high:
+                        roundPrice(z.high),
+
+                    score:
+                        z.score,
+
+                    status:
+                        z.status
+                })
+            )
+
+    };
+}
 
 
-    SignalEngineState.running =
-        true;
+/* =========================================================
+   FULL ANALYSIS
+========================================================= */
 
-    SignalEngineState.error =
-        null;
+async function analyzeMarket(
+    symbol,
+    timeframe
+) {
 
-
-    sendUIUpdate();
-
-
-    try {
-
-        const symbol =
-            SignalEngineState.symbol;
-
-        const timeframe =
-            SignalEngineState.timeframe;
-
-
-        engineLog(
-            "Analyzing:",
+    const candles =
+        await fetchMarketData(
             symbol,
             timeframe
         );
 
 
-        const candles =
-            await fetchCandles(
-                symbol,
-                timeframe
+    if (
+        candles.length <
+        CONFIG.MIN_CANDLES
+    ) {
+
+        throw new Error(
+            `Not enough candle data. Received ${candles.length}`
+        );
+    }
+
+
+    const current =
+        last(candles);
+
+
+    /*
+     * Market structure
+     */
+
+    const structure =
+        analyzeStructure(
+            candles
+        );
+
+
+    /*
+     * Individual models
+     */
+
+    const liquidity =
+        detectLiquiditySweep(
+            candles,
+            structure
+        );
+
+    const mss =
+        detectMSS(
+            candles,
+            structure
+        );
+
+    const bos =
+        detectBOS(
+            candles,
+            structure
+        );
+
+    const orderBlock =
+        detectOrderBlock(
+            candles
+        );
+
+    const fvg =
+        detectFVG(
+            candles
+        );
+
+    const displacement =
+        detectDisplacement(
+            candles
+        );
+
+
+    /*
+     * HTF trend
+     */
+
+    const htfTrend =
+        calculateHTFTrend(
+            candles
+        );
+
+
+    /*
+     * Bullish confirmation
+     */
+
+    const bullishConfirmation =
+        detectConfirmation(
+            candles,
+            "BULLISH"
+        );
+
+
+    /*
+     * Bearish confirmation
+     */
+
+    const bearishConfirmation =
+        detectConfirmation(
+            candles,
+            "BEARISH"
+        );
+
+
+    /*
+     * Bullish score
+     */
+
+    const bullishResults = {
+
+        liquidity,
+
+        mss,
+
+        bos,
+
+        orderBlock,
+
+        fvg,
+
+        displacement,
+
+        htfTrend,
+
+        confirmation:
+            bullishConfirmation
+
+    };
+
+
+    /*
+     * Bearish score
+     */
+
+    const bearishResults = {
+
+        liquidity,
+
+        mss,
+
+        bos,
+
+        orderBlock,
+
+        fvg,
+
+        displacement,
+
+        htfTrend,
+
+        confirmation:
+            bearishConfirmation
+
+    };
+
+
+    const bullishScore =
+        calculateScore(
+            bullishResults,
+            "BULLISH"
+        );
+
+
+    const bearishScore =
+        calculateScore(
+            bearishResults,
+            "BEARISH"
+        );
+
+
+    /*
+     * Final signal
+     */
+
+    const signal =
+        determineSignal(
+            bullishScore.score,
+            bearishScore.score
+        );
+
+
+    /*
+     * Final score
+     */
+
+    let finalScore = 0;
+
+    if (
+        signal === "BUY"
+    ) {
+
+        finalScore =
+            bullishScore.score;
+
+    } else if (
+        signal === "SELL"
+    ) {
+
+        finalScore =
+            bearishScore.score;
+
+    } else {
+
+        finalScore =
+            Math.max(
+                bullishScore.score,
+                bearishScore.score
+            );
+    }
+
+
+    /*
+     * Supply / Demand
+     */
+
+    const zones =
+        findZones(
+            candles
+        );
+
+
+    /*
+     * Nearest zone
+     */
+
+    const nearestDemand =
+        nearestZone(
+            current.close,
+            zones.demand
+        );
+
+    const nearestSupply =
+        nearestZone(
+            current.close,
+            zones.supply
+        );
+
+
+    let nearest =
+        null;
+
+    if (
+        nearestDemand &&
+        nearestSupply
+    ) {
+
+        nearest =
+            nearestDemand.distance <
+            nearestSupply.distance
+                ? {
+                    ...nearestDemand,
+                    type: "DEMAND"
+                }
+                : {
+                    ...nearestSupply,
+                    type: "SUPPLY"
+                };
+
+    } else if (
+        nearestDemand
+    ) {
+
+        nearest = {
+            ...nearestDemand,
+            type: "DEMAND"
+        };
+
+    } else if (
+        nearestSupply
+    ) {
+
+        nearest = {
+            ...nearestSupply,
+            type: "SUPPLY"
+        };
+    }
+
+
+    /*
+     * Magnet
+     */
+
+    const magnet =
+        calculateMagnet(
+            current.close,
+            zones,
+            signal
+        );
+
+
+    /*
+     * Trade levels
+     */
+
+    const trade =
+        calculateTradeLevels(
+            candles,
+            signal
+        );
+
+
+    /*
+     * Zone status
+     */
+
+    let zoneStatus =
+        "WAITING";
+
+    if (
+        nearest
+    ) {
+
+        const zoneDistance =
+            nearest.distance;
+
+        const atr =
+            calculateATR(
+                candles,
+                14
             );
 
+        if (
+            atr &&
+            zoneDistance <=
+                atr * 0.5
+        ) {
 
-        SignalEngineState.candles =
-            candles;
+            zoneStatus =
+                "NEAR ZONE";
+
+        } else if (
+            atr &&
+            zoneDistance <=
+                atr * 1.5
+        ) {
+
+            zoneStatus =
+                "APPROACHING";
+        }
+    }
+
+
+    /*
+     * Strategy state
+     */
+
+    const strategy = {
+
+        liquiditySweep:
+            signal === "BUY"
+                ? bullishScore.checklist.liquiditySweep
+                : signal === "SELL"
+                    ? bearishScore.checklist.liquiditySweep
+                    : false,
+
+        mssChoch:
+            signal === "BUY"
+                ? bullishScore.checklist.mss
+                : signal === "SELL"
+                    ? bearishScore.checklist.mss
+                    : false,
+
+        bos:
+            signal === "BUY"
+                ? bullishScore.checklist.bos
+                : signal === "SELL"
+                    ? bearishScore.checklist.bos
+                    : false,
+
+        orderBlock:
+            signal === "BUY"
+                ? bullishScore.checklist.orderBlock
+                : signal === "SELL"
+                    ? bearishScore.checklist.orderBlock
+                    : false,
+
+        fvg:
+            signal === "BUY"
+                ? bullishScore.checklist.fvg
+                : signal === "SELL"
+                    ? bearishScore.checklist.fvg
+                    : false,
+
+        displacement:
+            signal === "BUY"
+                ? bullishScore.checklist.displacement
+                : signal === "SELL"
+                    ? bearishScore.checklist.displacement
+                    : false,
+
+        htfTrend:
+            signal === "BUY"
+                ? bullishScore.checklist.htfTrend
+                : signal === "SELL"
+                    ? bearishScore.checklist.htfTrend
+                    : false,
+
+        confirmation:
+            signal === "BUY"
+                ? bullishScore.checklist.confirmation
+                : signal === "SELL"
+                    ? bearishScore.checklist.confirmation
+                    : false
+    };
+
+
+    return {
+
+        success: true,
+
+        engine: {
+            status: "READY",
+            version: "1.0.0"
+        },
+
+        market: {
+            symbol,
+            displaySymbol:
+                displaySymbol(symbol),
+
+            type:
+                detectMarket(symbol),
+
+            timeframe
+        },
+
+        signal: {
+
+            value:
+                signal,
+
+            score:
+                `${finalScore}/8`,
+
+            bullishScore:
+                `${bullishScore.score}/8`,
+
+            bearishScore:
+                `${bearishScore.score}/8`,
+
+            rr:
+                trade.rr
+
+        },
+
+        price: {
+
+            current:
+                roundPrice(
+                    current.close
+                ),
+
+            entry:
+                trade.entry,
+
+            stopLoss:
+                trade.stopLoss,
+
+            takeProfit:
+                trade.takeProfit
+
+        },
+
+        structure: {
+
+            trend:
+                structure.trend,
+
+            structure:
+                structure.structure,
+
+            htfTrend
+
+        },
+
+        strategy,
+
+        zones:
+            formatZones(
+                zones
+            ),
+
+        details: {
+
+            nearestZone:
+                nearest
+                    ? `${nearest.type} ${roundPrice(nearest.low)} - ${roundPrice(nearest.high)}`
+                    : "--",
+
+            zoneStatus,
+
+            magnet:
+                magnet.status
+
+        },
+
+        raw: {
+
+            liquiditySweep:
+                liquidity,
+
+            mss,
+            bos,
+            orderBlock,
+            fvg,
+            displacement
+
+        },
+
+        timestamp:
+            new Date().toISOString()
+
+    };
+}
+
+
+/* =========================================================
+   HEALTH CHECK
+========================================================= */
+
+function healthResponse() {
+
+    return {
+
+        success: true,
+
+        engine: {
+            status: "READY",
+            version: "1.0.0"
+        },
+
+        message:
+            "My Trading Bot Signal Engine is online.",
+
+        supportedMarkets: [
+            "CRYPTO",
+            "GOLD",
+            "OIL",
+            "FOREX"
+        ],
+
+        supportedTimeframes: [
+            "1M",
+            "3M",
+            "5M",
+            "15M",
+            "30M",
+            "1H",
+            "2H",
+            "4H",
+            "6H",
+            "8H",
+            "12H",
+            "1D"
+        ],
+
+        timestamp:
+            new Date().toISOString()
+
+    };
+}
+
+
+/* =========================================================
+   REQUEST HANDLER
+========================================================= */
+
+export default {
+
+    async fetch(
+        request,
+        env,
+        ctx
+    ) {
+
+        /*
+         * OPTIONS
+         */
+
+        if (
+            request.method ===
+            "OPTIONS"
+        ) {
+
+            return new Response(
+                null,
+                {
+                    status: 204,
+                    headers:
+                        corsHeaders()
+                }
+            );
+        }
 
 
         /*
-           HTF analysis
-        */
+         * Only GET
+         */
 
-        const htf =
-            SIGNAL_ENGINE_CONFIG
-                .htfMap[timeframe] ||
-            timeframe;
+        if (
+            request.method !==
+            "GET"
+        ) {
 
-
-        let htfCandles =
-            candles;
+            return json(
+                {
+                    success: false,
+                    error:
+                        "Only GET requests are supported."
+                },
+                405
+            );
+        }
 
 
         try {
 
-            htfCandles =
-                await fetchCandles(
-                    symbol,
-                    htf
+            const url =
+                new URL(
+                    request.url
                 );
 
-        } catch (htfError) {
 
-            engineLog(
-                "HTF data unavailable:",
-                htfError
-            );
-
-        }
-
-
-        SignalEngineState.htfCandles =
-            htfCandles;
-
-
-        const result =
-            analyzeMarket(
-                candles,
-                htfCandles
-            );
-
-
-        const digits =
-            getPriceDigits(
-                result.price
-            );
-
-
-        SignalEngineState.signal =
-            result.signal;
-
-
-        SignalEngineState.score =
-            result.score;
-
-
-        SignalEngineState.price =
-            roundPrice(
-                result.price,
-                digits
-            );
-
-
-        SignalEngineState.entry =
-            roundPrice(
-                result.entry,
-                digits
-            );
-
-
-        SignalEngineState.stopLoss =
-            roundPrice(
-                result.stopLoss,
-                digits
-            );
-
-
-        SignalEngineState.takeProfit =
-            roundPrice(
-                result.takeProfit,
-                digits
-            );
-
-
-        SignalEngineState.rr =
-            result.rr;
-
-
-        SignalEngineState.analysis =
-            result.analysis;
-
-
-        SignalEngineState.zones =
-            result.zones;
-
-
-        SignalEngineState.nearestZone =
-            result.nearestZone;
-
-
-        SignalEngineState.lastUpdate =
-            Date.now();
-
-
-        addHistory(
-            result
-        );
-
-
-        engineLog(
-            "Analysis complete:",
-            result
-        );
-
-
-        dispatchEngineEvent(
-            "tradingBotSignal",
-            result
-        );
-
-
-    } catch (error) {
-
-        SignalEngineState.error =
-            error.message ||
-            String(error);
-
-
-        engineLog(
-            "Engine error:",
-            error
-        );
-
-    } finally {
-
-        SignalEngineState.running =
-            false;
-
-
-        sendUIUpdate();
-
-    }
-
-}
-
-
-/* =========================================================
-   SET SYMBOL
-   ========================================================= */
-
-function setEngineSymbol(
-    symbol
-) {
-
-    const value =
-        cleanSymbol(symbol);
-
-
-    if (!value) {
-
-        return;
-
-    }
-
-
-    SignalEngineState.symbol =
-        value;
-
-
-    SignalEngineState.signal =
-        "WAITING";
-
-
-    SignalEngineState.score =
-        0;
-
-
-    SignalEngineState.error =
-        null;
-
-
-    sendUIUpdate();
-
-
-    runSignalEngine();
-
-}
-
-
-/* =========================================================
-   SET TIMEFRAME
-   ========================================================= */
-
-function setEngineTimeframe(
-    timeframe
-) {
-
-    SignalEngineState.timeframe =
-        normalizeTimeframe(
-            timeframe
-        );
-
-
-    SignalEngineState.signal =
-        "WAITING";
-
-
-    SignalEngineState.score =
-        0;
-
-
-    SignalEngineState.error =
-        null;
-
-
-    sendUIUpdate();
-
-
-    runSignalEngine();
-
-}
-
-
-/* =========================================================
-   START ENGINE
-   ========================================================= */
-
-function startSignalEngine(
-    symbol,
-    timeframe
-) {
-
-    if (symbol) {
-
-        SignalEngineState.symbol =
-            cleanSymbol(symbol);
-
-    }
-
-
-    if (timeframe) {
-
-        SignalEngineState.timeframe =
-            normalizeTimeframe(
-                timeframe
-            );
-
-    }
-
-
-    loadHistory();
-
-
-    SignalEngineState.running =
-        false;
-
-
-    sendUIUpdate();
-
-
-    runSignalEngine();
-
-
-    /*
-       Refresh market analysis
-       every 30 seconds.
-    */
-
-    if (
-        !window.__myTradingBotEngineTimer
-    ) {
-
-        window.__myTradingBotEngineTimer =
-            setInterval(
-
-                () => {
-
-                    runSignalEngine();
-
-                },
-
-                SIGNAL_ENGINE_CONFIG.refreshMs
-
-            );
-
-    }
-
-
-    engineLog(
-        "Signal engine started."
-    );
-
-}
-
-
-/* =========================================================
-   PUBLIC API
-   ========================================================= */
-
-window.MyTradingBotEngine = {
-
-    start:
-        startSignalEngine,
-
-    run:
-        runSignalEngine,
-
-    setSymbol:
-        setEngineSymbol,
-
-    setTimeframe:
-        setEngineTimeframe,
-
-    getState:
-        () => ({
-            ...SignalEngineState
-        }),
-
-    getHistory:
-        () =>
-            SignalEngineState.history.slice(),
-
-    config:
-        SIGNAL_ENGINE_CONFIG
-
-};
-
-
-/* =========================================================
-   AUTO CONNECT TO EXISTING INDEX.HTML
-   ========================================================= */
-
-function connectToExistingWebsite() {
-
-    /*
-       These IDs are compatible with the
-       current My Trading Bot UI.
-    */
-
-    const signalValue =
-        document.getElementById(
-            "signalValue"
-        );
-
-
-    const scoreValue =
-        document.getElementById(
-            "scoreValue"
-        );
-
-
-    const currentPrice =
-        document.getElementById(
-            "currentPrice"
-        );
-
-
-    const nearestZone =
-        document.getElementById(
-            "nearestZone"
-        );
-
-
-    const zoneStatus =
-        document.getElementById(
-            "zoneStatus"
-        );
-
-
-    const magnetStatus =
-        document.getElementById(
-            "magnetStatus"
-        );
-
-
-    const symbolValue =
-        document.getElementById(
-            "symbolValue"
-        );
-
-
-    /*
-       Update website when engine
-       produces a result.
-    */
-
-    window.addEventListener(
-
-        "tradingBotSignal",
-
-        event => {
+            /*
+             * Health endpoint
+             *
+             * /health
+             */
+
+            if (
+                url.pathname ===
+                "/health"
+            ) {
+
+                return json(
+                    healthResponse()
+                );
+            }
+
+
+            /*
+             * API endpoint
+             *
+             * /api
+             */
+
+            const symbol =
+                normalizeSymbol(
+                    url.searchParams.get(
+                        "symbol"
+                    )
+                );
+
+
+            const timeframe =
+                String(
+                    url.searchParams.get(
+                        "timeframe"
+                    ) ||
+                    "15M"
+                )
+                    .trim()
+                    .toUpperCase();
+
+
+            /*
+             * Validate timeframe
+             */
+
+            const validTimeframes =
+                [
+                    "1M",
+                    "3M",
+                    "5M",
+                    "15M",
+                    "30M",
+                    "1H",
+                    "2H",
+                    "4H",
+                    "6H",
+                    "8H",
+                    "12H",
+                    "1D"
+                ];
+
+
+            if (
+                !validTimeframes.includes(
+                    timeframe
+                )
+            ) {
+
+                return json(
+                    {
+                        success: false,
+
+                        error:
+                            `Unsupported timeframe: ${timeframe}`,
+
+                        supportedTimeframes:
+                            validTimeframes
+                    },
+                    400
+                );
+            }
+
+
+            /*
+             * Analyze market
+             */
 
             const result =
-                event.detail;
-
-
-            if (!result) {
-
-                return;
-
-            }
-
-
-            if (signalValue) {
-
-                signalValue.textContent =
-                    result.signal;
-
-                signalValue.classList
-                    .remove(
-                        "waiting"
-                    );
-
-            }
-
-
-            if (scoreValue) {
-
-                scoreValue.textContent =
-                    `${result.score}/10`;
-
-            }
-
-
-            if (currentPrice) {
-
-                currentPrice.textContent =
-                    result.price ?? "--";
-
-            }
-
-
-            if (nearestZone) {
-
-                if (
-                    result.nearestZone
-                ) {
-
-                    nearestZone.textContent =
-                        result.nearestZone.id;
-
-                } else {
-
-                    nearestZone.textContent =
-                        "--";
-
-                }
-
-            }
-
-
-            if (zoneStatus) {
-
-                if (
-                    result.nearestZone &&
-                    priceInsideZone(
-                        result.price,
-                        result.nearestZone
-                    )
-                ) {
-
-                    zoneStatus.textContent =
-                        "PRICE IN ZONE";
-
-                } else {
-
-                    zoneStatus.textContent =
-                        "WAITING";
-
-                }
-
-            }
-
-
-            if (magnetStatus) {
-
-                magnetStatus.textContent =
-                    result.nearestZone
-                        ? result.nearestZone.type
-                        : "--";
-
-            }
-
-        }
-
-    );
-
-
-    /*
-       Update symbol and timeframe
-       whenever the existing website
-       sends them.
-    */
-
-    window.addEventListener(
-
-        "tradingBotSetSymbol",
-
-        event => {
-
-            if (
-                event.detail &&
-                event.detail.symbol
-            ) {
-
-                setEngineSymbol(
-                    event.detail.symbol
+                await analyzeMarket(
+                    symbol,
+                    timeframe
                 );
 
-            }
 
-        }
-
-    );
-
-
-    window.addEventListener(
-
-        "tradingBotSetTimeframe",
-
-        event => {
-
-            if (
-                event.detail &&
-                event.detail.timeframe
-            ) {
-
-                setEngineTimeframe(
-                    event.detail.timeframe
-                );
-
-            }
-
-        }
-
-    );
-
-
-    /*
-       If index.html already contains
-       current selected values, use them.
-    */
-
-    const selected =
-        document.getElementById(
-            "selectedSymbol"
-        );
-
-
-    if (
-        selected &&
-        selected.textContent.trim()
-    ) {
-
-        SignalEngineState.symbol =
-            cleanSymbol(
-                selected.textContent
+            return json(
+                result
             );
 
+        } catch (error) {
+
+            console.error(
+                "SIGNAL ENGINE ERROR:",
+                error
+            );
+
+
+            return json(
+                {
+
+                    success: false,
+
+                    engine: {
+                        status:
+                            "ERROR",
+
+                        version:
+                            "1.0.0"
+                    },
+
+                    error:
+                        error?.message ||
+                        "Unknown engine error",
+
+                    timestamp:
+                        new Date().toISOString()
+
+                },
+                500
+            );
+        }
     }
 
-
-    const timeframeElement =
-        document.getElementById(
-            "timeframeSelect"
-        );
-
-
-    if (
-        timeframeElement &&
-        timeframeElement.value
-    ) {
-
-        SignalEngineState.timeframe =
-            normalizeTimeframe(
-                timeframeElement.value
-            );
-
-    }
-
-}
-
-
-/* =========================================================
-   INITIALIZE
-   ========================================================= */
-
-if (
-    document.readyState ===
-    "loading"
-) {
-
-    document.addEventListener(
-
-        "DOMContentLoaded",
-
-        () => {
-
-            connectToExistingWebsite();
-
-            startSignalEngine(
-                SignalEngineState.symbol,
-                SignalEngineState.timeframe
-            );
-
-        }
-
-    );
-
-} else {
-
-    connectToExistingWebsite();
-
-    startSignalEngine(
-        SignalEngineState.symbol,
-        SignalEngineState.timeframe
-    );
-
-}
-
-
-/* =========================================================
-   END
-   ========================================================= */
+};
